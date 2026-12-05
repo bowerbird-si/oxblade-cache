@@ -5,9 +5,18 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "ryangjchandler/blade-cache-directive": "v1.1.1"
+        "ryangjchandler/blade-cache-directive": "v1.1.1",
+        "laravel/framework": "13.39.0"
     },
     "config": {
+        "platform": {
+            "php": "8.4.0"
+        },
         "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "OxbladeCacheOracle\\": "app/"
+        }
     }
 }

@@ -1,10 +1,10 @@
 [package]
 name = "oxblade-cache"
-description = "Rust port of ryangjchandler/blade-cache-directive: cache chunks of a Blade template with @cache and @endcache in oxblade and Laravel for Rust's cache store."
+description = "Rust port of ryangjchandler/blade-cache-directive: cache chunks of a Blade template with @cache and @endcache in oxblade and Laravel for Rust's cache store. Community package, not affiliated with Laravel."
 documentation = "https://docs.rs/oxblade-cache"
 readme = "README.md"
-keywords = ["oxblade-cache", "blade-cache-directiv", "ryangjchandler"]
-categories = ["web-programming"]
+keywords = ["laravel", "blade", "cache", "oxblade", "ryangjchandler"]
+categories = ["web-programming", "template-engine"]
 include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
 version.workspace = true
 edition.workspace = true
@@ -15,6 +15,17 @@ homepage.workspace = true
 authors.workspace = true
 
 [dependencies]
+jiff = "1"
+laravel-rust = { version = "0.2", default-features = false }
+oxblade = { version = "0.2", default-features = false }
+oxblade-laravel = { version = "0.2", default-features = false }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread"] }
+
+[dev-dependencies]
+laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]
 workspace = true

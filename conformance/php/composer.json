@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/oxblade-cache-conformance",
+    "description": "The PHP oracle for oxblade-cache's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "ryangjchandler/blade-cache-directive": "v1.1.1"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

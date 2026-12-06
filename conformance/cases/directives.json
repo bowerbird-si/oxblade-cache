@@ -1,0 +1,125 @@
+{
+  "comment": "How Blade spells the directives: one render at the frozen start. `port` is as in render.json; a PHP error here is a compile error in oxblade.",
+  "cases": [
+    {
+      "id": "case-sensitive",
+      "template": "@CACHE('g')\n    n={{ $n }}\n@endCache\n",
+      "rust": "@CACHE('g')\n    n={{ n }}\n@endCache\n",
+      "data": {"n": 1}
+    },
+    {
+      "id": "not-after-a-letter",
+      "template": "x@cache('g')x@endcache\n",
+      "rust": "x@cache('g')x@endcache\n",
+      "data": {"n": 1}
+    },
+    {
+      "id": "not-after-an-underscore",
+      "template": "x_@cache('g')x@endcache\n",
+      "rust": "x_@cache('g')x@endcache\n",
+      "data": {"n": 1}
+    },
+    {
+      "id": "after-a-closing-parenthesis",
+      "template": "(@cache('g', 5)x@endcache)\n",
+      "rust": "(@cache('g', 5)x@endcache)\n",
+      "data": {"n": 1}
+    },
+    {
+      "id": "escaped-tags",
+      "template": "@@cache('g')\n@@endcache\n",
+      "rust": "@@cache('g')\n@@endcache\n",
+      "data": {"n": 1}
+    },
+    {
+      "id": "escaped-opener-alone",
+      "template": "@@cache('g')\n@endcache\n",
+      "rust": "@@cache('g')\n@endcache\n",
+      "data": {"n": 1},
+      "expect": "error"
+    },
+    {
+      "id": "verbatim",
+      "template": "@verbatim\n@cache('g')x@endcache\n@endverbatim\n",
+      "rust": "@verbatim\n@cache('g')x@endcache\n@endverbatim\n",
+      "data": {"n": 1}
+    },
+    {
+      "id": "comment",
+      "template": "a{{-- @cache('g') --}}b\n",
+      "rust": "a{{-- @cache('g') --}}b\n",
+      "data": {"n": 1}
+    },
+    {
+      "id": "space-before-parenthesis",
+      "template": "@cache ('g', 5)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache ('g', 5)\n    n={{ n }}\n@endcache\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "spaces-inside-parentheses",
+      "template": "@cache( 'g' , 5 )\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache( 'g' , 5 )\n    n={{ n }}\n@endcache\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "closing-tag-arguments",
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache('x')\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache('x')\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}],
+      "port": "error"
+    },
+    {
+      "id": "newline-after-tags",
+      "template": "a\n@cache('g', 5)\nb\n@endcache\nc\n",
+      "rust": "a\n@cache('g', 5)\nb\n@endcache\nc\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "crlf-after-tags",
+      "template": "a\r\n@cache('g', 5)\r\nb\r\n@endcache\r\nc\r\n",
+      "rust": "a\r\n@cache('g', 5)\r\nb\r\n@endcache\r\nc\r\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "no-newline-after-tags",
+      "template": "a@cache('g', 5) b @endcache c\n",
+      "rust": "a@cache('g', 5) b @endcache c\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "leading-whitespace-of-view-trimmed",
+      "template": "\n\n  @cache('g', 5)\n    b\n  @endcache\n",
+      "rust": "\n\n  @cache('g', 5)\n    b\n  @endcache\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "endcache-alone",
+      "template": "a\n@endcache\nb\n",
+      "rust": "a\n@endcache\nb\n",
+      "data": {"n": 1},
+      "expect": "error"
+    },
+    {
+      "id": "cache-without-endcache",
+      "template": "a\n@cache('g', 5)\nb {{ $n }}\n",
+      "rust": "a\n@cache('g', 5)\nb {{ n }}\n",
+      "data": {"n": 1},
+      "expect": "error"
+    },
+    {
+      "id": "key-with-parentheses-in-string",
+      "template": "@cache('a(b)', 5)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('a(b)', 5)\n    n={{ n }}\n@endcache\n",
+      "data": {"n": 1},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    }
+  ]
+}

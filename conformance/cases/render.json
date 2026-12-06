@@ -1,0 +1,307 @@
+{
+  "comment": "End-to-end scenarios on real stores. A step is one render at `at` seconds after 2026-12-04 10:00:00 UTC with `data` (the case's by default) and `config`. `rust` is the same template in Rust Blade. `port` tells the Rust replay what to expect where it differs from PHP: `error`, or one entry per step (`same`, `error`, or an object with `out`).",
+  "cases": [
+    {
+      "id": "hit-within-ttl",
+      "store": "array",
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache\n",
+      "data": {"n": 1},
+      "steps": [
+        {"at": 0, "data": {"n": 1}},
+        {"at": 1, "data": {"n": 2}},
+        {"at": 59, "data": {"n": 3}},
+        {"at": 60, "data": {"n": 4}},
+        {"at": 61, "data": {"n": 5}}
+      ]
+    },
+    {
+      "id": "expiry-at-one-second",
+      "store": "array",
+      "template": "@cache('g', 1)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 1)\n    n={{ n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1}},
+        {"at": 0, "data": {"n": 2}},
+        {"at": 1, "data": {"n": 3}},
+        {"at": 2, "data": {"n": 4}}
+      ]
+    },
+    {
+      "id": "same-key-twice-in-one-render",
+      "template": "@cache('g', 60)A{{ $n }}@endcache|@cache('g', 60)B{{ $n }}@endcache\n",
+      "rust": "@cache('g', 60)A{{ n }}@endcache|@cache('g', 60)B{{ n }}@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "two-keys-independent",
+      "template": "@cache('a', 60)A{{ $n }}@endcache @cache('b', 30)B{{ $n }}@endcache\n",
+      "rust": "@cache('a', 60)A{{ n }}@endcache @cache('b', 30)B{{ n }}@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}, {"at": 31, "data": {"n": 3}}]
+    },
+    {
+      "id": "default-ttl-from-config",
+      "template": "@cache('g')\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g')\n    n={{ n }}\n@endcache\n",
+      "config": {"ttl": 10},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 9, "data": {"n": 2}}, {"at": 10, "data": {"n": 3}}]
+    },
+    {
+      "id": "ttl-date",
+      "template": "@cache('g', now()->addSeconds(3))\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', now().add_seconds(3))\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 2, "data": {"n": 2}}, {"at": 3, "data": {"n": 3}}, {"at": 4, "data": {"n": 4}}]
+    },
+    {
+      "id": "ttl-date-past-is-never-stored",
+      "template": "@cache('g', now()->subSecond())\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', now().sub_second())\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "ttl-zero-is-never-stored",
+      "template": "@cache('g', 0)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 0)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "ttl-negative-is-never-stored",
+      "template": "@cache('g', -5)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', -5)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "ttl-float-is-truncated",
+      "template": "@cache('g', 2.9)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 2.9)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}, {"at": 2, "data": {"n": 3}}]
+    },
+    {
+      "id": "ttl-numeric-string",
+      "template": "@cache('g', '90')\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', '90')\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 89, "data": {"n": 2}}, {"at": 90, "data": {"n": 3}}]
+    },
+    {
+      "id": "ttl-null-stores-forever",
+      "template": "@cache('g', null)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', None)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 86400, "data": {"n": 2}}],
+      "port": "error"
+    },
+    {
+      "id": "disabled-renders-fresh",
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache\n",
+      "config": {"enabled": false},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "disabled-then-enabled-reads-what-disabled-wrote",
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1}, "config": {"enabled": false}},
+        {"at": 1, "data": {"n": 2}, "config": {"enabled": false}},
+        {"at": 2, "data": {"n": 3}, "config": {"enabled": true}}
+      ]
+    },
+    {
+      "id": "disabled-zero-deletes-seeded-entry",
+      "template": "@cache('g', 0)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 0)\n    n={{ n }}\n@endcache\n",
+      "seed": {"g": "seeded\n"},
+      "steps": [
+        {"at": 0, "data": {"n": 1}, "config": {"enabled": false}},
+        {"at": 1, "data": {"n": 2}, "config": {"enabled": true}}
+      ]
+    },
+    {
+      "id": "hit-skips-the-body",
+      "template": "@cache('g', 60)\n    n={{ $n }} tick={{ tick() }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }} tick={{ tick() }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "opener-arguments-evaluate-on-every-render",
+      "template": "@cache('k' . tick(), 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('k' + tick().to_string(), 60)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "hit-ignores-unusable-ttl",
+      "template": "@cache('g', $ttl)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', ttl)\n    n={{ n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1, "ttl": 60}},
+        {"at": 1, "data": {"n": 2, "ttl": "abc"}},
+        {"at": 61, "data": {"n": 3, "ttl": "abc"}},
+        {"at": 63, "data": {"n": 4, "ttl": "abc"}}
+      ],
+      "port": ["same", "same", "error", "error"]
+    },
+    {
+      "id": "empty-body",
+      "template": "a @cache('g', 60)@endcache b\n",
+      "rust": "a @cache('g', 60)@endcache b\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "whitespace-kept",
+      "template": "x @cache('g', 60)\n  <b>{{ $n }}</b>  \n@endcache y\n",
+      "rust": "x @cache('g', 60)\n  <b>{{ n }}</b>  \n@endcache y\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "escaped-echo-inside",
+      "template": "@cache('g', 60)\n    {{ $html }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    {{ html }}\n@endcache\n",
+      "data": {"html": "<b>&</b>"},
+      "steps": [{"at": 0, "data": {"n": 1, "html": "<b>&</b>"}}, {"at": 1, "data": {"n": 2, "html": "<i>x</i>"}}]
+    },
+    {
+      "id": "per-item-keys-in-foreach",
+      "template": "@foreach($items as $item)\n@cache(\"item_{$item}\", 60)[{{ $item }}:{{ $n }}]@endcache\n@endforeach\n",
+      "rust": "@for item in items\n@cache(format('item_{item}'), 60)[{{ item }}:{{ n }}]@endcache\n@endfor\n",
+      "data": {"items": [1, 2]},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "cache-around-foreach",
+      "template": "@cache('g', 60)\n@foreach($items as $item)<i>{{ $item }}:{{ $n }}</i>\n@endforeach\n@endcache\n",
+      "rust": "@cache('g', 60)\n@for item in items<i>{{ item }}:{{ n }}</i>\n@endfor\n@endcache\n",
+      "data": {"items": [1, 2]},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "inside-if-false",
+      "template": "@if($show)\n@cache('g', 60)\n    n={{ $n }}\n@endcache\n@endif\n",
+      "rust": "@if(show)\n@cache('g', 60)\n    n={{ n }}\n@endcache\n@endif\n",
+      "data": {"show": false},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "throwing-body-stores-nothing",
+      "template": "@cache('g', 60)\n    {{ fail_render('boom') }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    {{ fail_render('boom') }}\n@endcache\n",
+      "expect": "error",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "body-with-include",
+      "views": {"partial": "P{{ $n }}"},
+      "template": "@cache('g', 60)\n    @include('partial')\n@endcache\n",
+      "rust": "@cache('g', 60)\n    @include('partial')\n@endcache\n",
+      "rust_views": {"partial": "P{{ n }}"},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "nested-blocks",
+      "template": "@cache('outer')\n  O{{ $n }}\n  @cache('inner')\n    I{{ $n }}\n  @endcache\n  E{{ $n }}\n@endcache\n",
+      "rust": "@cache('outer')\n  O{{ n }}\n  @cache('inner')\n    I{{ n }}\n  @endcache\n  E{{ n }}\n@endcache\n",
+      "expect": "error",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}],
+      "port": [{"out": "  O1\n      I1\n    E1\n"}, {"out": "  O1\n      I1\n    E1\n"}]
+    },
+    {
+      "id": "stack-push-inside-body",
+      "template": "before @stack('s')\n@cache('g', 60)\n    n={{ $n }} @push('s')P{{ $n }}@endpush\n@endcache\nafter @stack('s')\n",
+      "rust": "before @stack('s')\n@cache('g', 60)\n    n={{ n }} @push('s')P{{ n }}@endpush\n@endcache\nafter @stack('s')\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "integer-key-shares-string-entry",
+      "template": "@cache(123)A{{ $n }}@endcache|@cache('123')B{{ $n }}@endcache\n",
+      "rust": "@cache(123)A{{ n }}@endcache|@cache('123')B{{ n }}@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "interpolated-key",
+      "template": "@cache(\"user_profile_{$user['id']}\")\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache(format('user_profile_{user.id}'))\n    n={{ n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1, "user": {"id": 7}}},
+        {"at": 1, "data": {"n": 2, "user": {"id": 7}}},
+        {"at": 2, "data": {"n": 3, "user": {"id": 8}}}
+      ]
+    },
+    {
+      "id": "computed-key",
+      "template": "@cache('user_' . ucfirst($k))\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('user_' + str::ucfirst(k))\n    n={{ n }}\n@endcache\n",
+      "data": {"k": "x"},
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "key-must-name-its-data",
+      "template": "@cache('greeting', 60)\n    Hello {{ $name }}\n@endcache\n",
+      "rust": "@cache('greeting', 60)\n    Hello {{ name }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"name": "Ada"}}, {"at": 1, "data": {"name": "Grace"}}]
+    },
+    {
+      "id": "break-inside-body",
+      "template": "@foreach([1, 2] as $i)\n@cache('g', 60)x{{ $i }}\n@if($i == 1)@break @endif\n@endcache\n@endforeach\n",
+      "rust": "@for i in [1, 2]\n@cache('g', 60)x{{ i }}\n@if(i == 1)@break @endif\n@endcache\n@endfor\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}],
+      "port": [{"out": "x1\n"}, {"out": "x1\n"}]
+    },
+    {
+      "id": "continue-inside-body",
+      "template": "@foreach([1, 2] as $i)\n@cache(\"k{$i}\", 60)x{{ $i }}\n@if($i == 1)@continue @endif\n@endcache\n@endforeach\n",
+      "rust": "@for i in [1, 2]\n@cache(format('k{i}'), 60)x{{ i }}\n@if(i == 1)@continue @endif\n@endcache\n@endfor\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}],
+      "port": [{"out": "x1\nx2\n"}, {"out": "x1\nx2\n"}]
+    },
+    {
+      "id": "file-hit-within-ttl",
+      "store": "file",
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1}},
+        {"at": 1, "data": {"n": 2}},
+        {"at": 60, "data": {"n": 3}}
+      ],
+      "port": "php-only"
+    },
+    {
+      "id": "file-expiry-at-one-second",
+      "store": "file",
+      "template": "@cache('g', 1)\n    n={{ $n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1}},
+        {"at": 0, "data": {"n": 2}},
+        {"at": 1, "data": {"n": 3}}
+      ],
+      "port": "php-only"
+    },
+    {
+      "id": "database-hit-within-ttl",
+      "store": "database",
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1}},
+        {"at": 1, "data": {"n": 2}},
+        {"at": 60, "data": {"n": 3}}
+      ]
+    },
+    {
+      "id": "database-expiry-at-one-second",
+      "store": "database",
+      "template": "@cache('g', 1)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 1)\n    n={{ n }}\n@endcache\n",
+      "steps": [
+        {"at": 0, "data": {"n": 1}},
+        {"at": 0, "data": {"n": 2}},
+        {"at": 1, "data": {"n": 3}}
+      ]
+    },
+    {
+      "id": "database-ttl-date",
+      "store": "database",
+      "template": "@cache('g', now()->addSeconds(3))\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', now().add_seconds(3))\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 2, "data": {"n": 2}}, {"at": 3, "data": {"n": 3}}]
+    }
+  ]
+}

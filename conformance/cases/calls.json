@@ -1,0 +1,197 @@
+{
+  "comment": "The contract at the cache, on a recording repository over a recording array store. Each step records `calls` (what the package passes to the facade, the TTL as given) and `store` (what the repository passes to the backend: `put` with resolved seconds, `forever`, `forget`). `port` is as in render.json.",
+  "cases": [
+    {
+      "id": "miss-then-hit",
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "hit-on-seeded-entry",
+      "seed": {"g": "seeded\n"},
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "default-ttl-call",
+      "template": "@cache('g')\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g')\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-int",
+      "template": "@cache('g', 5)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 5)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-float",
+      "template": "@cache('g', 2.9)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 2.9)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-string-numeric",
+      "template": "@cache('g', '90')\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', '90')\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-date",
+      "template": "@cache('g', now()->addSeconds(3))\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', now().add_seconds(3))\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-date-fraction",
+      "template": "@cache('g', now()->addSeconds(3)->addMilliseconds(200))\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', now().add_seconds(3).add_milliseconds(200))\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-date-past",
+      "template": "@cache('g', now()->subSecond())\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', now().sub_second())\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-zero",
+      "template": "@cache('g', 0)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 0)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-negative",
+      "template": "@cache('g', -5)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', -5)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "ttl-null",
+      "template": "@cache('g', null)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', None)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "ttl-true",
+      "template": "@cache('g', true)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', true)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "ttl-false",
+      "template": "@cache('g', false)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', false)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "ttl-string-nonnumeric",
+      "template": "@cache('g', '1 hour')\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', '1 hour')\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "ttl-interval",
+      "template": "@cache('g', DateInterval::createFromDateString('3 seconds'))\n    n={{ $n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "php-only"
+    },
+    {
+      "id": "ttl-resolved-only-when-writing",
+      "seed": {"g": "seeded\n"},
+      "template": "@cache('g', $ttl)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', ttl)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1, "ttl": "abc"}}]
+    },
+    {
+      "id": "disabled-writes-without-reading",
+      "config": {"enabled": false},
+      "template": "@cache('g', 60)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}, {"at": 1, "data": {"n": 2}}]
+    },
+    {
+      "id": "disabled-zero-forgets-seeded-entry",
+      "seed": {"g": "seeded\n"},
+      "config": {"enabled": false},
+      "template": "@cache('g', 0)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 0)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "args-none",
+      "template": "@cache()\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache()\n    n={{ n }}\n@endcache\n",
+      "expect": "error",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "args-three",
+      "template": "@cache('g', 5, 'x')\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', 5, 'x')\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "key-int",
+      "template": "@cache(123)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache(123)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "key-from-data",
+      "template": "@cache($key)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache(key)\n    n={{ n }}\n@endcache\n",
+      "data": {"key": "users:7"},
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "key-null",
+      "template": "@cache(null)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache(None)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "key-bool",
+      "template": "@cache(true)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache(true)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "key-float",
+      "template": "@cache(1.5)\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache(1.5)\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": "error"
+    },
+    {
+      "id": "key-array",
+      "template": "@cache(['a'])\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache(['a'])\n    n={{ n }}\n@endcache\n",
+      "expect": "error",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "throwing-body",
+      "template": "@cache('g', 60)\n    {{ fail_render('boom') }}\n@endcache\n",
+      "rust": "@cache('g', 60)\n    {{ fail_render('boom') }}\n@endcache\n",
+      "expect": "error",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
+      "id": "nested-inner-miss",
+      "template": "@cache('outer')\n  O{{ $n }}\n  @cache('inner')\n    I{{ $n }}\n  @endcache\n  E{{ $n }}\n@endcache\n",
+      "rust": "@cache('outer')\n  O{{ n }}\n  @cache('inner')\n    I{{ n }}\n  @endcache\n  E{{ n }}\n@endcache\n",
+      "expect": "error",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    }
+  ]
+}

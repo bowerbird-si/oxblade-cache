@@ -1,15 +1,17 @@
 # oxblade-cache
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-cache/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-cache/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: partial](https://img.shields.io/badge/parity-partial%20%C2%B7%200%20fixtures-yellow?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-brightgreen?style=flat&logo=rust)](https://github.com/rust-secure-code/safety-dance/)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-cache/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-cache/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2087%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-brightgreen?style=flat&logo=rust)](crates/oxblade-cache/src/lib.rs)
 <!-- /kit:badges -->
 
 Rust port of [`ryangjchandler/blade-cache-directive`](https://github.com/ryangjchandler/blade-cache-directive): cache chunks of a Blade template with @cache and @endcache in oxblade and Laravel for Rust's cache store.
 
-It aims to produce the same output as the PHP package on Rust, and is tested against fixtures
-that PHP itself generates.
+`@cache('key', 60)` … `@endcache` stores what its body rendered in the application's cache and echoes
+the stored chunk until it expires. On a hit the body is not rendered at all, so helpers, queries and
+loops inside it cost nothing. The second argument is a TTL in seconds or a date; without it the chunk
+lives for the configured hour. Output is tested against fixtures that PHP itself generates.
 
-**Status:** in development, not released yet.
+**Status:** in development, not released yet. Install it from Git until the first release.
 
 ## Quick start
 
@@ -20,11 +22,59 @@ oxblade-cache = { git = "https://github.com/bowerbird-si/oxblade-cache" }
 
 ```rust
 //! Quick start: the README shows this program, and CI builds and runs it.
+//!
+//! It registers `@cache` in a Laravel for Rust application and renders one view twice. The second
+//! render is served from the cache, so it prints the first render's name again.
 
-fn main() {
-    println!("oxblade-cache {}", oxblade_cache::version());
+use laravel::{Application, crypt::Encrypter, view::view};
+use oxblade_cache::laravel::CacheServiceProvider;
+use oxblade_laravel::{BladeEngine, BladeServiceProvider};
+
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
+async fn main() -> laravel::Result<()> {
+    // A base path with one Blade view.
+    let base = std::env::temp_dir().join(format!("oxblade-cache-quickstart-{}", std::process::id()));
+    let views = base.join("resources/views");
+    std::fs::create_dir_all(&views)?;
+    std::fs::write(
+        views.join("greeting.blade.html"),
+        "@cache('greeting', 60)\nHello {{ name }}!\n@endcache\n",
+    )?;
+
+    let app = Application::configure()
+        .with_env("APP_BASE_PATH", base.display().to_string())
+        .with_config(|config, _| {
+            let cipher = config.app.cipher;
+            config
+                .app
+                .key
+                .get_or_insert_with(|| Encrypter::generate_key(cipher));
+        })
+        .with_providers(|providers| {
+            providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+            providers.add(CacheServiceProvider);
+        })
+        .create();
+    let rendered = app
+        .scope(async || {
+            let mut rendered = String::new();
+            for name in ["Ada", "Grace"] {
+                let html = view("greeting", serde_json::json!({ "name": name })).render()?;
+                rendered.push_str(html.as_str());
+            }
+            Ok::<_, laravel::Error>(rendered)
+        })
+        .await?;
+    let _ = std::fs::remove_dir_all(&base);
+
+    print!("{rendered}");
+    assert_eq!(rendered, "Hello Ada!\nHello Ada!\n");
+    Ok(())
 }
 ```
+
+It prints `Hello Ada!` twice: the second render finds the chunk the first one stored, so `Grace` is
+never rendered.
 
 The same program is [`crates/oxblade-cache/examples/quickstart.rs`](crates/oxblade-cache/examples/quickstart.rs);
 CI builds and runs it.
@@ -32,36 +82,94 @@ CI builds and runs it.
 ## PHP parity
 
 <!-- kit:parity -->
-Follows [ryangjchandler/blade-cache-directive](https://github.com/ryangjchandler/blade-cache-directive) v1.1.1 (commit `de8c812cd175`).
+Follows [ryangjchandler/blade-cache-directive](https://github.com/ryangjchandler/blade-cache-directive) 1.1.1 (commit `de8c812cd175`).
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| partial | 1 | 0 | 0 | 1 | 0 | 2026-12-05 |
+| full | 42 | 24 | 18 | 0 | 87 | 2026-12-06 |
 
-Fixtures are generated by PHP itself: PHP 8.4, ryangjchandler/blade-cache-directive v1.1.1.
+Fixtures are generated by PHP itself: PHP 8.4, laravel/framework v13.39.0, nesbot/carbon 3.15.2, ryangjchandler/blade-cache-directive 1.1.1.
 
 Every ability is listed in [`parity.toml`](parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+Rendering matches PHP except where a difference is listed here, with its reason.
+
+- **One read per block, and a failed write is an error.** PHP calls `has()` and then `get()`; the port
+  reads once, because the entry can expire between the two. A write that fails fails the render; the
+  framework's `put()` has no `false` for the directive to ignore.
+- **A `null` TTL is an error when a miss is written.** PHP stores forever; Laravel for Rust's cache has
+  no entry without an expiry, and a silent default would mislead.
+- **A TTL over 100 years is an error.** The framework turns an expiry it cannot represent into an entry
+  that never expires. A configured default that long stops the application when it boots.
+- **`DateInterval` TTLs are not accepted.** Rust Blade has no interval value; give seconds or a date.
+- **Booleans and non-numeric strings as TTL are errors.** PHP stores `true` for 1 second, `false` not
+  at all, and `'1 hour'` for 1 second, by accident of its comparisons.
+- **Zero arguments, or more than two, is an error.** PHP continues with a `null` key or ignores the
+  extras.
+- **A key is a string or an integer.** PHP coerces `null`, booleans and floats with warnings, prints
+  `Array` for an array, and meets the key only after rendering the body; the port fails before the
+  body renders.
+- **`@endcache` takes no arguments.** PHP ignores them.
+- **Nested `@cache` blocks keep their own keys.** PHP's inner `@endcache` clears the outer block's key:
+  after an inner miss the render fails with a warning, after an inner hit the outer chunk is stored
+  under the inner key.
+- **`@break` and `@continue` inside the body leave a partial chunk that is written and not stored.**
+  PHP leaves its output buffer open, so after `@break` the view loses its beginning and after
+  `@continue` the next chunk contains what followed.
+- **A plain-text render refuses `@cache`.** oxblade cannot capture a lazy body in a plain-text view, and
+  a chunk cached from an HTML render is escaped for HTML.
+- **An entry under the key that is not a chunk is an error.** PHP casts it; the port names the key.
+- **Configuration is read when the application boots.** Laravel for Rust builds its configuration then;
+  there is no `config()->set()` between renders.
+- **Environment values are parsed by the framework.** `BLADE_CACHE_DIRECTIVE_ENABLED` is `false` for
+  `false`, `0`, `off`, `no` and `(false)`, where PHP's truthiness leaves `off` and `no` on.
+  `BLADE_CACHE_DIRECTIVE_TTL` must be a whole number of seconds.
+- **The application adds the provider.** Laravel for Rust has no package discovery, no `vendor:publish`
+  and no facade aliases; the configuration section has the same two keys and defaults.
 
 ## Installation and configuration
 
-See the [guide](docs/index.md).
+Add the crate and register two providers: oxblade's view engine, then this package's.
+
+```rust
+use oxblade_cache::laravel::CacheServiceProvider;
+use oxblade_laravel::{BladeEngine, BladeServiceProvider};
+
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+        providers.add(CacheServiceProvider);
+    })
+```
+
+Two settings, as PHP's `config/blade-cache-directive.php`:
+
+| Setting | Environment variable | Default |
+| --- | --- | --- |
+| `BladeCacheDirectiveConfig::enabled` | `BLADE_CACHE_DIRECTIVE_ENABLED` | `true` |
+| `BladeCacheDirectiveConfig::ttl` | `BLADE_CACHE_DIRECTIVE_TTL` | `3600` seconds |
+
+With caching disabled, a block is rendered every time and still written to the store, as in PHP.
+
+The [guide](docs/index.md) covers the TTL forms, the cache stores and the differences from PHP.
 
 ## Compatibility
 
 <!-- kit:compatibility -->
-| Crate | Framework | MSRV |
-| --- | --- | --- |
-| `oxblade-cache` | none | 1.99 |
+| Crate | Framework | Lowest supported | Latest tested | MSRV |
+| --- | --- | --- | --- | --- |
+| `oxblade-cache` | `laravel-rust` 0.2 | 0.2.0 | 0.2.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-1 tests · 0 PHP fixtures (counted by `kit readme`)
+33 tests · 87 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
+
+<!-- kit:related -->
+<!-- /kit:related -->
 
 ## Contributing
 
@@ -72,8 +180,8 @@ sure, open an issue first.
 
 ## Credits
 
-Based on [ryangjchandler/blade-cache-directive](https://github.com/ryangjchandler/blade-cache-directive). Its licence notice is in [NOTICE](NOTICE).
+Based on [ryangjchandler/blade-cache-directive](https://github.com/ryangjchandler/blade-cache-directive) (MIT). Its licence notice is in [NOTICE](NOTICE).
 
 ## Status and licence
 
-Maintenance status: active. MIT licensed, see [LICENSE](LICENSE).
+Maintenance status: active. Community package, not affiliated with Laravel. MIT licensed, see [LICENSE](LICENSE).

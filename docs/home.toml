@@ -1,0 +1,57 @@
+# The package's home page on oss.bowerbird.si (the docs site reads it at a pinned commit). The docs overview is
+# docs/index.md. Keep the claims in step with the README.
+
+tagline = "Rust port of ryangjchandler/blade-cache-directive: @cache and @endcache for oxblade."
+lead = "Wrap a block of a Blade template in `@cache` and `@endcache` and its rendered HTML is stored in the cache store of a Laravel for Rust application. A hit skips the body, so the helpers, queries and loops inside it cost nothing. Rendering is compared with fixtures that the PHP package itself produced."
+install = "oxblade-cache = { git = \"https://github.com/bowerbird-si/oxblade-cache\" }"
+
+[[feature]]
+title = "Two directives, PHP's behaviour"
+text = "The key, the TTL in seconds or as a date, the configured default of one hour and the switch that turns reads off all work as in the PHP package."
+
+[[feature]]
+title = "A hit skips the body"
+text = "On a hit the stored HTML is written and the body is not rendered. Helpers, queries, loops and stack pushes inside the block do not run."
+
+[[feature]]
+title = "The application's own cache store"
+text = "Chunks live in the store `CACHE_STORE` selects, under the application's prefix: memory, database, redis or a custom driver."
+
+[[feature]]
+title = "Checked against PHP"
+text = "Every case is rendered by the PHP package in a pinned image and replayed by the Rust tests, on the same clock and the same stores."
+
+[[feature]]
+title = "Checked templates"
+text = "`blade:check` reports a block without a key or with too many arguments before deploy."
+
+[[example]]
+title = "PHP Blade and oxblade side by side"
+text = "The same block in both engines: the PHP original and the port."
+lang = "blade"
+code = """
+{{-- PHP Blade --}}
+@cache("user_profile_{$user->id}", 600)
+    <p>{{ $user->name }}</p>
+@endcache
+
+{{-- oxblade --}}
+@cache('user_profile_' + user.id.to_string(), 600)
+    <p>{{ user.name }}</p>
+@endcache
+"""
+
+[[example]]
+title = "Register the provider"
+text = "The application adds the provider after oxblade's; the view engine then knows both directives."
+lang = "rust"
+code = """
+use oxblade_cache::laravel::CacheServiceProvider;
+use oxblade_laravel::{BladeEngine, BladeServiceProvider};
+
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+        providers.add(CacheServiceProvider);
+    })
+"""

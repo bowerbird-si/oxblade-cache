@@ -20,9 +20,7 @@ pub(crate) fn resolve() -> Result<Box<dyn Store>> {
             None,
         ));
     }
-    let repository = laravel::cache::manager()
-        .default_store()
-        .map_err(backend)?;
+    let repository = laravel::cache::manager().default_store().map_err(backend)?;
     Ok(Box::new(RepositoryStore { repository }))
 }
 

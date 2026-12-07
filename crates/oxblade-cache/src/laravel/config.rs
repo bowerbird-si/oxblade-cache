@@ -14,7 +14,7 @@ use laravel::config::Section;
 /// use laravel::config::Env;
 /// use oxblade_cache::BladeCacheDirectiveConfig;
 ///
-/// let defaults = BladeCacheDirectiveConfig::from_env(&Env::from_iter([]));
+/// let defaults = BladeCacheDirectiveConfig::from_env(&Env::from_iter([("APP_ENV", "testing")]));
 /// assert!(defaults.enabled);
 /// assert_eq!(defaults.ttl, Duration::from_secs(3600));
 ///

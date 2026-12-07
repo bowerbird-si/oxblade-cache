@@ -46,10 +46,7 @@ impl CacheDirective {
     }
 
     /// Registers `@cache` and `@endcache`.
-    pub(crate) fn register<L: Loader>(
-        self,
-        builder: EnvironmentBuilder<L>,
-    ) -> Result<EnvironmentBuilder<L>> {
+    pub(crate) fn register<L: Loader>(self, builder: EnvironmentBuilder<L>) -> Result<EnvironmentBuilder<L>> {
         builder.block_directive_fn_lazy_with_signature(
             "cache",
             "endcache",
@@ -164,4 +161,204 @@ fn epoch<'a>(cx: &DirectiveContext<'_, 'a>, date: &Value<'a>) -> Result<i64> {
         .checked_mul(1000)
         .and_then(|epoch| epoch.checked_add(millis))
         .ok_or_else(unreadable)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        collections::HashMap,
+        sync::{Arc, Mutex},
+        time::Duration,
+    };
+
+    use laravel::time::Timestamp;
+    use oxblade::{engine::Environment, error::Result, loader::MemoryLoader};
+    use serde_json::json;
+
+    use super::{CacheDirective, Store};
+
+    /// A store that records what the directive does.
+    #[derive(Debug, Default)]
+    struct Memory {
+        reads: Mutex<Vec<String>>,
+        writes: Mutex<Vec<(String, String, Duration)>>,
+        entries: Mutex<HashMap<String, String>>,
+    }
+
+    impl Memory {
+        fn reads(&self) -> Vec<String> {
+            self.reads.lock().unwrap().clone()
+        }
+
+        fn writes(&self) -> Vec<(String, String, Duration)> {
+            self.writes.lock().unwrap().clone()
+        }
+    }
+
+    impl Store for Arc<Memory> {
+        fn get(&self, key: &str) -> Result<Option<String>> {
+            self.reads.lock().unwrap().push(key.to_owned());
+            Ok(self.entries.lock().unwrap().get(key).cloned())
+        }
+
+        fn put(&self, key: &str, html: &str, ttl: Duration) -> Result<()> {
+            self.writes
+                .lock()
+                .unwrap()
+                .push((key.to_owned(), html.to_owned(), ttl));
+            self.entries
+                .lock()
+                .unwrap()
+                .insert(key.to_owned(), html.to_owned());
+            Ok(())
+        }
+    }
+
+    fn clock() -> oxblade::eval::Clock {
+        Arc::new(|| Timestamp::constant(1_796_378_400, 0).in_tz("UTC").unwrap())
+    }
+
+    /// An environment whose clock is frozen, the directive, and the store it talks to.
+    fn environment(
+        enabled: bool,
+        plain_text: bool,
+        views: &[(&str, &str)],
+    ) -> (Environment<MemoryLoader>, Arc<Memory>) {
+        let memory = Arc::new(Memory::default());
+        let resolver = Arc::clone(&memory);
+        let mut loader = MemoryLoader::new();
+        for (name, source) in views {
+            loader = loader.view(*name, *source);
+        }
+        let builder = CacheDirective::new(
+            enabled,
+            Duration::from_secs(3600),
+            Arc::new(move || Ok(Box::new(Arc::clone(&resolver)) as Box<dyn Store>)),
+        )
+        .register(Environment::builder(loader).plain_text(plain_text).clock(clock()))
+        .unwrap();
+        (builder.build(), memory)
+    }
+
+    fn render(env: &Environment<MemoryLoader>, data: serde_json::Value) -> Result<String> {
+        env.render_json("page", &data)
+    }
+
+    #[test]
+    fn a_hit_reads_once_and_never_renders_the_body() {
+        let (env, memory) = environment(true, false, &[("page", "@cache('g', 60)x{{ n }}\n@endcache")]);
+        assert_eq!(render(&env, json!({"n": 1})).unwrap(), "x1\n");
+        assert_eq!(render(&env, json!({"n": 2})).unwrap(), "x1\n");
+        assert_eq!(memory.reads(), ["g", "g"]);
+        assert_eq!(
+            memory.writes(),
+            [("g".to_owned(), "x1\n".to_owned(), Duration::from_secs(60))]
+        );
+    }
+
+    #[test]
+    fn a_plain_text_render_is_refused_before_the_store_is_used() {
+        let (env, memory) = environment(true, true, &[("page", "@cache('g', 60)x\n@endcache")]);
+        let error = render(&env, json!({})).unwrap_err().to_string();
+        assert!(error.contains("plain-text view"), "{error}");
+        assert!(memory.reads().is_empty() && memory.writes().is_empty());
+    }
+
+    #[test]
+    fn the_store_receives_whole_seconds_like_php() {
+        for (argument, seconds) in [
+            ("60", 60),
+            ("2.9", 2),
+            ("'90'", 90),
+            ("'90.7'", 90),
+            ("0", 0),
+            ("-5", 0),
+            ("now().add_seconds(3)", 3),
+            ("now().add_seconds(3).add_milliseconds(200)", 4),
+            ("now().sub_second()", 0),
+            ("now().add_days(1)", 86400),
+            ("now().add_hours(1)", 3600),
+        ] {
+            let (env, memory) = environment(
+                true,
+                false,
+                &[("page", &format!("@cache('g', {argument})x\n@endcache"))],
+            );
+            render(&env, json!({})).unwrap();
+            assert_eq!(memory.writes()[0].2, Duration::from_secs(seconds), "{argument}");
+        }
+        let (env, memory) = environment(true, false, &[("page", "@cache('g')x\n@endcache")]);
+        render(&env, json!({})).unwrap();
+        assert_eq!(memory.writes()[0].2, Duration::from_secs(3600), "the default TTL");
+    }
+
+    #[test]
+    fn a_ttl_the_port_rejects_fails_the_render_and_stores_nothing() {
+        for argument in ["null", "true", "'1 hour'", "4000000000"] {
+            let (env, memory) = environment(
+                true,
+                false,
+                &[("page", &format!("@cache('g', {argument})x\n@endcache"))],
+            );
+            assert!(render(&env, json!({})).is_err(), "{argument}");
+            assert!(memory.writes().is_empty(), "{argument}");
+        }
+    }
+
+    #[test]
+    fn an_integer_key_is_its_decimal_string_and_other_keys_are_errors() {
+        let (env, memory) = environment(true, false, &[("page", "@cache(123)x\n@endcache")]);
+        render(&env, json!({})).unwrap();
+        assert_eq!(memory.reads(), ["123"]);
+        for argument in ["null", "true", "1.5"] {
+            let (env, memory) = environment(
+                true,
+                false,
+                &[("page", &format!("@cache({argument})x\n@endcache"))],
+            );
+            assert!(render(&env, json!({})).is_err(), "{argument}");
+            assert!(memory.reads().is_empty(), "{argument}");
+        }
+    }
+
+    #[test]
+    fn a_disabled_directive_writes_without_reading() {
+        let (env, memory) = environment(false, false, &[("page", "@cache('g', 60)x{{ n }}\n@endcache")]);
+        assert_eq!(render(&env, json!({"n": 1})).unwrap(), "x1\n");
+        assert_eq!(render(&env, json!({"n": 2})).unwrap(), "x2\n");
+        assert!(memory.reads().is_empty());
+        assert_eq!(memory.writes().len(), 2);
+    }
+
+    #[test]
+    fn a_body_that_leaves_early_is_written_and_not_stored() {
+        let (env, memory) = environment(
+            true,
+            false,
+            &[(
+                "page",
+                "@foreach (i in [1, 2])\n@cache('g', 60)x{{ i }}\n@if(i == 1)@break @endif\n@endcache\n@endforeach",
+            )],
+        );
+        assert_eq!(render(&env, json!({})).unwrap(), "x1\n");
+        assert!(memory.writes().is_empty());
+    }
+
+    #[test]
+    fn a_body_that_depends_on_parent_is_written_and_not_stored() {
+        let (env, memory) = environment(
+            true,
+            false,
+            &[
+                ("layout", "<b>@yield('content')</b>"),
+                (
+                    "page",
+                    "@extends('layout')\n@section('content')\n@cache('g', 60)@parent body\n@endcache\n@endsection",
+                ),
+            ],
+        );
+        let html = render(&env, json!({})).unwrap();
+        assert!(html.contains(" body"), "{html}");
+        assert!(memory.writes().is_empty(), "{html}");
+    }
 }

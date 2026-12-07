@@ -63,11 +63,7 @@ pub(crate) enum Refusal<'a> {
 /// Runs one cache operation to completion on the current thread.
 ///
 /// `at_once` says the store's configured driver answers without waiting (`memory`, `discard`).
-pub(crate) fn run<F: Future>(
-    future: F,
-    at_once: bool,
-    store: &str,
-) -> Result<F::Output, Refusal<'_>> {
+pub(crate) fn run<F: Future>(future: F, at_once: bool, store: &str) -> Result<F::Output, Refusal<'_>> {
     let thread = thread();
     if thread == Thread::CannotWait && !at_once {
         return Err(Refusal::BeforePoll(store));

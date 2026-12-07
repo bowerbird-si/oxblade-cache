@@ -143,23 +143,14 @@ mod tests {
                 seconds(number.trunc() as i64)
             );
         }
-        for (text, expected) in [
-            ("90", 90),
-            ("90.7", 90),
-            (" 3600 ", 3600),
-            ("+5", 5),
-            ("6e1", 60),
-        ] {
+        for (text, expected) in [("90", 90), ("90.7", 90), (" 3600 ", 3600), ("+5", 5), ("6e1", 60)] {
             assert_eq!(
                 resolve_value(Some(Value::string(text))).unwrap(),
                 seconds(expected),
                 "{text}"
             );
         }
-        assert_eq!(
-            resolve_value(Some(Value::string("-5"))).unwrap(),
-            Duration::ZERO
-        );
+        assert_eq!(resolve_value(Some(Value::string("-5"))).unwrap(), Duration::ZERO);
     }
 
     #[test]

@@ -41,7 +41,13 @@ $casesOf = static function (string $group): array {
 };
 
 if ($argc === 4 && $argv[1] === 'run') {
-    echo json_encode(run_case($argv[2], (int) $argv[3]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), "\n";
+    try {
+        $result = run_case($argv[2], (int) $argv[3]);
+    } catch (Throwable $error) {
+        fwrite(STDERR, get_class($error) . ': ' . $error->getMessage() . ' at ' . $error->getFile() . ':' . $error->getLine() . "\n" . $error->getTraceAsString() . "\n");
+        exit(2);
+    }
+    echo json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), "\n";
     exit(0);
 }
 
@@ -61,18 +67,18 @@ foreach (GROUPS as $group) {
         $stdout = stream_get_contents($pipes[1]);
         $stderr = stream_get_contents($pipes[2]);
         $code = proc_close($process);
-        if ($code !== 0) {
-            fwrite(STDERR, "$group#{$case['id']}: PHP failed: " . trim($stderr) . "\n");
+        $result = json_decode($stdout, true);
+        if ($code !== 0 || ! is_array($result)) {
+            fwrite(STDERR, "$group#{$case['id']}: PHP failed (exit $code): " . trim($stdout . $stderr) . "\n");
             $failed = true;
             continue;
         }
-        $out[] = json_decode($stdout, true, flags: JSON_THROW_ON_ERROR);
+        $out[] = $result;
     }
     $fixture = [
         'generated_by' => [
             'generator' => 'conformance/php/generate.php',
             'php' => PHP_VERSION,
-            'image' => getenv('OXBLADE_CACHE_ORACLE_IMAGE') ?: null,
             'packages' => $versions,
         ],
         'group' => $group,
@@ -93,31 +99,31 @@ function run_case(string $group, int $index): array
     foreach ($case['views'] ?? [] as $name => $source) {
         Oracle::view($name, $source);
     }
-    if (isset($case['seed'])) {
-        Oracle::seed($case['seed'], $case['seed_seconds'] ?? 3600);
-    }
     $recorder = $group === 'calls' ? Oracle::record() : null;
-    $steps = [];
+    if (isset($case['seed'])) {
+        // A seeded entry goes through the repository under test; the recording starts empty afterwards.
+        Oracle::seed($case['seed'], $case['seed_seconds'] ?? 3600);
+        $recorder?->take();
+        $recorder?->getStore()->take();
+    }
     foreach ($case['steps'] ?? [['at' => 0]] as $step) {
         $result = Oracle::step(
             Oracle::viewFile(),
             $case['template'],
-            Oracle::data($step['data'] ?? $case['data'] ?? null),
+            Oracle::data(array_merge($case['data'] ?? [], $step['data'] ?? [])),
             $step['config'] ?? $case['config'] ?? [],
             $step['at'],
         );
         if ($recorder) {
             $result['calls'] = $recorder->take();
-            $result['store'] = $recorder->store()->take();
+            $result['store'] = $recorder->getStore()->take();
         }
-        $steps[] = $result;
-    }
-    $expect = $case['expect'] ?? 'ok';
-    foreach ($steps as $result) {
+        $expect = $step['expect'] ?? $case['expect'] ?? 'ok';
         if (($expect === 'error') !== isset($result['error'])) {
             fwrite(STDERR, "$group#$id at {$result['at']}: expected $expect, got " . json_encode($result, JSON_UNESCAPED_SLASHES) . "\n");
             exit(1);
         }
+        $steps[] = $result;
     }
 
     return ['id' => $id, 'steps' => $steps];

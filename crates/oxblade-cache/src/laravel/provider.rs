@@ -41,8 +41,7 @@ impl ServiceProvider for CacheServiceProvider {
         config.discover(env!("CARGO_CRATE_NAME"), env);
         try_register_blade_extensions(config, |builder, config| {
             let section = config.section::<BladeCacheDirectiveConfig>();
-            CacheDirective::new(section.enabled, section.ttl, Arc::new(store::resolve))
-                .register(builder)
+            CacheDirective::new(section.enabled, section.ttl, Arc::new(store::resolve)).register(builder)
         });
     }
 

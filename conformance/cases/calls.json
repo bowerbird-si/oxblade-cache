@@ -191,7 +191,8 @@
       "template": "@cache('outer')\n  O{{ $n }}\n  @cache('inner')\n    I{{ $n }}\n  @endcache\n  E{{ $n }}\n@endcache\n",
       "rust": "@cache('outer')\n  O{{ n }}\n  @cache('inner')\n    I{{ n }}\n  @endcache\n  E{{ n }}\n@endcache\n",
       "expect": "error",
-      "steps": [{"at": 0, "data": {"n": 1}}]
+      "steps": [{"at": 0, "data": {"n": 1}}],
+      "port": [{"out": "O1\n      I1\n    E1\n"}]
     }
   ]
 }

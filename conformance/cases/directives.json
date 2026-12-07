@@ -21,8 +21,8 @@
     },
     {
       "id": "after-a-closing-parenthesis",
-      "template": "(@cache('g', 5)x@endcache)\n",
-      "rust": "(@cache('g', 5)x@endcache)\n",
+      "template": "(@cache('g', 5) x @endcache)\n",
+      "rust": "(@cache('g', 5) x @endcache)\n",
       "data": {"n": 1}
     },
     {
@@ -88,8 +88,8 @@
     },
     {
       "id": "no-newline-after-tags",
-      "template": "a@cache('g', 5) b @endcache c\n",
-      "rust": "a@cache('g', 5) b @endcache c\n",
+      "template": "a @cache('g', 5) b @endcache c\n",
+      "rust": "a @cache('g', 5) b @endcache c\n",
       "data": {"n": 1},
       "steps": [{"at": 0, "data": {"n": 1}}]
     },

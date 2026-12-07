@@ -8,12 +8,11 @@ use Carbon\CarbonInterface;
 use DateInterval;
 use DateTimeInterface;
 use Illuminate\Cache\ArrayStore;
-use Illuminate\Cache\Repository;
-use Illuminate\Contracts\Cache\Store;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
@@ -179,7 +178,7 @@ final class Oracle
         $result = ['at' => $at];
         try {
             $result['out'] = self::normalize(View::file($file, $data)->render());
-        } catch (Throwable $error) {
+        } catch (\Throwable $error) {
             $result['error'] = [
                 'class' => get_class($error),
                 'message' => self::normalize($error->getMessage()),
@@ -244,12 +243,8 @@ final class Oracle
     }
 
     /** The data of a step: JSON objects become the arrays a Blade template reads. */
-    public static function data(mixed $json): array
+    public static function data(mixed $json): mixed
     {
-        if (! is_array($json)) {
-            return [];
-        }
-
-        return array_map(self::data(...), $json);
+        return is_array($json) ? array_map(self::data(...), $json) : $json;
     }
 }

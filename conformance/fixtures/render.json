@@ -1,0 +1,998 @@
+{
+    "generated_by": {
+        "generator": "conformance/php/generate.php",
+        "php": "8.4.27",
+        "packages": {
+            "brick/math": "1.0.0",
+            "carbonphp/carbon-doctrine-types": "3.2.1",
+            "dflydev/dot-access-data": "v3.0.3",
+            "doctrine/inflector": "2.1.1",
+            "doctrine/lexer": "3.0.3",
+            "dragonmantank/cron-expression": "v3.6.1",
+            "egulias/email-validator": "4.0.5",
+            "fruitcake/php-cors": "v1.4.0",
+            "graham-campbell/result-type": "v1.2.0",
+            "guzzlehttp/guzzle": "8.6.2",
+            "guzzlehttp/promises": "3.2.0",
+            "guzzlehttp/psr7": "3.6.0",
+            "guzzlehttp/uri-template": "v2.0.1",
+            "laravel/framework": "v13.39.0",
+            "laravel/prompts": "v0.3.28",
+            "laravel/serializable-closure": "v2.2.0",
+            "league/commonmark": "2.10.11",
+            "league/config": "v1.2.0",
+            "league/flysystem": "3.36.0",
+            "league/flysystem-local": "3.35.3",
+            "league/mime-type-detection": "1.17.0",
+            "league/uri": "7.10.1",
+            "league/uri-interfaces": "7.10.1",
+            "monolog/monolog": "3.13.0",
+            "nesbot/carbon": "3.15.2",
+            "nette/schema": "v1.4.0",
+            "nette/utils": "v4.1.6",
+            "nunomaduro/termwind": "v2.4.1",
+            "phpoption/phpoption": "1.10.0",
+            "psr/clock": "1.0.0",
+            "psr/container": "2.0.2",
+            "psr/event-dispatcher": "1.0.0",
+            "psr/http-client": "1.0.3",
+            "psr/http-factory": "1.1.0",
+            "psr/http-message": "2.0",
+            "psr/log": "3.0.2",
+            "psr/simple-cache": "3.0.0",
+            "ramsey/collection": "2.1.1",
+            "ramsey/uuid": "4.10.0",
+            "ryangjchandler/blade-cache-directive": "v1.1.1",
+            "spatie/laravel-package-tools": "1.93.3",
+            "symfony/clock": "v8.0.8",
+            "symfony/console": "v7.4.24",
+            "symfony/css-selector": "v8.0.9",
+            "symfony/deprecation-contracts": "v3.8.1",
+            "symfony/error-handler": "v8.0.15",
+            "symfony/event-dispatcher": "v8.0.15",
+            "symfony/event-dispatcher-contracts": "v3.8.1",
+            "symfony/finder": "v8.0.14",
+            "symfony/http-foundation": "v8.0.15",
+            "symfony/http-kernel": "v8.0.15",
+            "symfony/mailer": "v8.0.15",
+            "symfony/mime": "v8.0.15",
+            "symfony/polyfill-ctype": "v1.37.0",
+            "symfony/polyfill-intl-grapheme": "v1.43.3",
+            "symfony/polyfill-intl-idn": "v1.43.0",
+            "symfony/polyfill-intl-normalizer": "v1.43.0",
+            "symfony/polyfill-mbstring": "v1.43.3",
+            "symfony/polyfill-php80": "v1.43.0",
+            "symfony/polyfill-php82": "v1.43.0",
+            "symfony/polyfill-php84": "v1.43.0",
+            "symfony/polyfill-php85": "v1.44.0",
+            "symfony/polyfill-php86": "v1.43.0",
+            "symfony/polyfill-time": "v1.42.0",
+            "symfony/polyfill-uuid": "v1.43.0",
+            "symfony/process": "v8.0.13",
+            "symfony/routing": "v8.0.15",
+            "symfony/service-contracts": "v3.8.1",
+            "symfony/string": "v8.0.15",
+            "symfony/translation": "v8.0.14",
+            "symfony/translation-contracts": "v3.8.1",
+            "symfony/uid": "v8.0.9",
+            "symfony/var-dumper": "v8.0.15",
+            "tijsverkoyen/css-to-inline-styles": "v2.4.0",
+            "vlucas/phpdotenv": "v5.8.1",
+            "voku/portable-ascii": "2.1.1"
+        }
+    },
+    "group": "render",
+    "cases": [
+        {
+            "id": "hit-within-ttl",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 59,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 60,
+                    "out": "n=4\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 61,
+                    "out": "n=4\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "expiry-at-one-second",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 2,
+                    "out": "n=4\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "same-key-twice-in-one-render",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "A1|A1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "A1|A1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "two-keys-independent",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "A1 B1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "A1 B1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 31,
+                    "out": "A1 B3",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "default-ttl-from-config",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 9,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 10,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-date",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 2,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 3,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 4,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-date-past-is-never-stored",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-zero-is-never-stored",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-negative-is-never-stored",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-float-is-truncated",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 2,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-numeric-string",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 89,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 90,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-null-stores-forever",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 86400,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "disabled-renders-fresh",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "disabled-then-enabled-reads-what-disabled-wrote",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 2,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "disabled-zero-deletes-seeded-entry",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "hit-skips-the-body",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1 tick=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 1
+                },
+                {
+                    "at": 1,
+                    "out": "n=1 tick=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 1
+                }
+            ]
+        },
+        {
+            "id": "opener-arguments-evaluate-on-every-render",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 1
+                },
+                {
+                    "at": 1,
+                    "out": "n=2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 2
+                }
+            ]
+        },
+        {
+            "id": "hit-ignores-unusable-ttl",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 61,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 63,
+                    "out": "n=4\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "empty-body",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "a  b\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "a  b\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "whitespace-kept",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "x   <b>1</b>  \n y\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "x   <b>1</b>  \n y\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "escaped-echo-inside",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "&lt;b&gt;&amp;&lt;/b&gt;\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "&lt;b&gt;&amp;&lt;/b&gt;\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "per-item-keys-in-foreach",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "[1:1][2:1]",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "[1:1][2:1]",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "cache-around-foreach",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "<i>1:1</i>\n<i>2:1</i>\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "<i>1:1</i>\n<i>2:1</i>\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "inside-if-false",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "throwing-body-stores-nothing",
+            "steps": [
+                {
+                    "at": 0,
+                    "error": {
+                        "class": "Illuminate\\View\\ViewException",
+                        "message": "boom (View: {work}/view.blade.php)"
+                    },
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "error": {
+                        "class": "Illuminate\\View\\ViewException",
+                        "message": "boom (View: {work}/view.blade.php)"
+                    },
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "body-with-include",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "P1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "P1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "nested-blocks",
+            "steps": [
+                {
+                    "at": 0,
+                    "error": {
+                        "class": "Illuminate\\View\\ViewException",
+                        "message": "Undefined variable $__cache_directive_key (View: {work}/view.blade.php)"
+                    },
+                    "warnings": [
+                        "Undefined variable $__cache_directive_key"
+                    ],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "O2\n      I1\n    E2\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "stack-push-inside-body",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "before     n=1 after P1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "before     n=1 after ",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "integer-key-shares-string-entry",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "A1|A1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "A1|A1",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "interpolated-key",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 2,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "computed-key",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "key-must-name-its-data",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "Hello Ada\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "Hello Ada\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "break-inside-body",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "x1\n",
+                    "warnings": [],
+                    "buffers": 1,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "x1\n",
+                    "warnings": [],
+                    "buffers": 1,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "continue-inside-body",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "x1\nx2\n",
+                    "warnings": [],
+                    "buffers": 1,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "x1\nx2\n",
+                    "warnings": [],
+                    "buffers": 1,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "ttl-over-100-years",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "file-hit-within-ttl",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 60,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "file-expiry-at-one-second",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "database-hit-within-ttl",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 60,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "database-expiry-at-one-second",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 1,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        },
+        {
+            "id": "database-ttl-date",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 2,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                },
+                {
+                    "at": 3,
+                    "out": "n=3\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0
+                }
+            ]
+        }
+    ]
+}

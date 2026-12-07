@@ -4,7 +4,7 @@ schema = 1
 
 [upstream]
 package = "ryangjchandler/blade-cache-directive"
-version = "v1.1.1"
+version = "1.1.1"
 commit = "de8c812cd175ca5db7ad4eaf016affcdbec0e9ab"     # the full commit SHA of that release
 license = "MIT"
 url = "https://github.com/ryangjchandler/blade-cache-directive"
@@ -15,7 +15,9 @@ image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65
 php = "8.4"
 
 [environment.packages]
-"ryangjchandler/blade-cache-directive" = "v1.1.1"
+"ryangjchandler/blade-cache-directive" = "1.1.1"
+"laravel/framework" = "v13.39.0"
+"nesbot/carbon" = "3.15.2"
 
 [regenerate]
 setup = "install-php-extensions @composer >/dev/null"
@@ -23,19 +25,476 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+# The cases across conformance/fixtures/{render,calls,directives}.json. Two use PHP's file store, which
+# Laravel for Rust has no counterpart for; they are PHP facts only.
+count = 87
 source = "self"
 
 [parity]
-level = "partial"
-verified = 2026-12-05
+level = "full"
+verified = 2026-12-06
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# One case per row: the Rust test replays the case's template and compares with the fixture.
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of ryangjchandler/blade-cache-directive"
-status = "planned"
+id = "directive.cache"
+upstream = "@cache($key, $ttl = null)"
+status = "covered"
 core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#hit-within-ttl",
+    "conformance/fixtures/render.json#ttl-zero-is-never-stored",
+]
+
+[[ability]]
+id = "directive.endcache"
+upstream = "@endcache"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#empty-body",
+    "conformance/fixtures/render.json#whitespace-kept",
+]
+
+[[ability]]
+id = "directive.spelling"
+upstream = "How Blade spells the directives: case-sensitive, not after a word character, the newline after a tag, @@ escapes, @verbatim, comments"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::directive_spelling_matches_php",
+    "conformance/fixtures/directives.json#case-sensitive",
+    "conformance/fixtures/directives.json#not-after-a-letter",
+    "conformance/fixtures/directives.json#not-after-an-underscore",
+    "conformance/fixtures/directives.json#escaped-tags",
+    "conformance/fixtures/directives.json#verbatim",
+    "conformance/fixtures/directives.json#comment",
+    "conformance/fixtures/directives.json#newline-after-tags",
+    "conformance/fixtures/directives.json#crlf-after-tags",
+    "conformance/fixtures/directives.json#no-newline-after-tags",
+    "conformance/fixtures/directives.json#leading-whitespace-of-view-trimmed",
+]
+
+[[ability]]
+id = "directive.unbalanced"
+upstream = "@endcache without @cache and @cache without @endcache fail"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::directive_spelling_matches_php",
+    "conformance/fixtures/directives.json#endcache-alone",
+    "conformance/fixtures/directives.json#cache-without-endcache",
+]
+
+[[ability]]
+id = "directive.endcache-arguments"
+upstream = "@endcache('x'): the arguments are ignored"
+status = "diverged"
+core = true
+reason = "A closing tag with arguments is a template error in oxblade, like any block directive's closing tag; PHP ignores the arguments."
+tests = ["conformance/fixtures/directives.json#closing-tag-arguments"]
+
+[[ability]]
+id = "directive.hit"
+upstream = "A hit echoes the stored chunk and the body is not rendered"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#hit-within-ttl",
+    "conformance/fixtures/render.json#hit-skips-the-body",
+    "crates/oxblade-cache/src/directive.rs::a_hit_reads_once_and_never_renders_the_body",
+    "conformance/fixtures/render.json#same-key-twice-in-one-render",
+    "conformance/fixtures/render.json#stack-push-inside-body",
+]
+
+[[ability]]
+id = "directive.miss"
+upstream = "A miss renders the body, stores it and echoes it once"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#hit-within-ttl",
+    "conformance/fixtures/render.json#opener-arguments-evaluate-on-every-render",
+    "crates/oxblade-cache/tests/laravel.rs::a_route_caches_its_chunk_in_the_database_store",
+]
+
+[[ability]]
+id = "directive.expiry"
+upstream = "A stored chunk is gone at store time plus its TTL"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#hit-within-ttl",
+    "conformance/fixtures/render.json#expiry-at-one-second",
+    "conformance/fixtures/render.json#database-expiry-at-one-second",
+    "crates/oxblade-cache/tests/laravel.rs::the_database_store_answers_a_plain_render_on_a_multithread_runtime",
+]
+
+[[ability]]
+id = "directive.calls"
+upstream = "has() then get() on a hit, has() then put() on a miss, each with its cache event; a false put() is ignored"
+status = "diverged"
+core = true
+reason = "The port reads once per block: has() followed by get() reads the same key twice, and the entry can expire in between. A write that fails is an error; the framework's put() has no false to ignore."
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::cache_calls_match_php",
+    "conformance/fixtures/calls.json#miss-then-hit",
+    "conformance/fixtures/calls.json#hit-on-seeded-entry",
+    "crates/oxblade-cache/src/directive.rs::a_hit_reads_once_and_never_renders_the_body",
+]
+
+[[ability]]
+id = "args.count"
+upstream = "No argument: a warning and a null key. More than two: the extras and the TTL are ignored"
+status = "diverged"
+core = true
+reason = "Both are mistakes a template should not make, so each is a render error that names the directive."
+tests = [
+    "conformance/fixtures/calls.json#args-none",
+    "conformance/fixtures/calls.json#args-three",
+    "crates/oxblade-cache/tests/laravel.rs::blade_check_rejects_a_block_with_too_many_arguments_or_no_key",
+]
+
+[[ability]]
+id = "key.expression"
+upstream = "Any expression as the key: a literal, an interpolated string, a concatenation"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#interpolated-key",
+    "conformance/fixtures/render.json#computed-key",
+    "conformance/fixtures/render.json#per-item-keys-in-foreach",
+    "conformance/fixtures/calls.json#key-from-data",
+]
+
+[[ability]]
+id = "key.integer"
+upstream = "An integer key and its decimal string share one entry"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#integer-key-shares-string-entry",
+    "conformance/fixtures/calls.json#key-int",
+    "crates/oxblade-cache/src/directive.rs::an_integer_key_is_its_decimal_string_and_other_keys_are_errors",
+]
+
+[[ability]]
+id = "key.other-types"
+upstream = "null, boolean, float and array keys, coerced with warnings or printed as Array"
+status = "diverged"
+reason = "A key is a string or an integer; anything else is a render error before the body renders. PHP coerces with warnings, prints Array for an array, and only meets the key after rendering the body."
+tests = [
+    "conformance/fixtures/calls.json#key-null",
+    "conformance/fixtures/calls.json#key-bool",
+    "conformance/fixtures/calls.json#key-float",
+    "conformance/fixtures/calls.json#key-array",
+    "crates/oxblade-cache/src/directive.rs::an_integer_key_is_its_decimal_string_and_other_keys_are_errors",
+]
+
+[[ability]]
+id = "ttl.seconds"
+upstream = "An integer TTL in seconds"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#hit-within-ttl",
+    "conformance/fixtures/calls.json#ttl-int",
+    "crates/oxblade-cache/src/directive.rs::the_store_receives_whole_seconds_like_php",
+]
+
+[[ability]]
+id = "ttl.default"
+upstream = "The configured TTL when the second argument is omitted"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#default-ttl-from-config",
+    "conformance/fixtures/calls.json#default-ttl-call",
+]
+
+[[ability]]
+id = "ttl.date"
+upstream = "A DateTimeInterface TTL stores until that instant, rounded up to whole seconds"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#ttl-date",
+    "conformance/fixtures/render.json#database-ttl-date",
+    "conformance/fixtures/calls.json#ttl-date",
+    "conformance/fixtures/calls.json#ttl-date-fraction",
+]
+
+[[ability]]
+id = "ttl.float-string"
+upstream = "A float is truncated; a numeric string is seconds"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#ttl-float-is-truncated",
+    "conformance/fixtures/render.json#ttl-numeric-string",
+    "conformance/fixtures/calls.json#ttl-float",
+    "conformance/fixtures/calls.json#ttl-string-numeric",
+]
+
+[[ability]]
+id = "ttl.non-positive"
+upstream = "A TTL of 0 or less, or a past date: nothing is stored and the key is removed"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#ttl-zero-is-never-stored",
+    "conformance/fixtures/render.json#ttl-negative-is-never-stored",
+    "conformance/fixtures/render.json#ttl-date-past-is-never-stored",
+    "conformance/fixtures/render.json#disabled-zero-deletes-seeded-entry",
+    "conformance/fixtures/calls.json#ttl-zero",
+    "conformance/fixtures/calls.json#ttl-date-past",
+    "conformance/fixtures/calls.json#disabled-zero-forgets-seeded-entry",
+]
+
+[[ability]]
+id = "ttl.resolved-on-write"
+upstream = "The TTL is converted only when a miss is written, after the body; a hit never looks at it"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#hit-ignores-unusable-ttl",
+    "conformance/fixtures/calls.json#ttl-resolved-only-when-writing",
+]
+
+[[ability]]
+id = "ttl.null"
+upstream = "A null TTL stores forever"
+status = "diverged"
+core = true
+reason = "Laravel for Rust's cache has no entry without an expiry (put() needs a TTL and zero removes), so null is an error when a miss is written. A silent default would mislead."
+tests = [
+    "conformance/fixtures/render.json#ttl-null-stores-forever",
+    "conformance/fixtures/calls.json#ttl-null",
+    "crates/oxblade-cache/src/directive.rs::a_ttl_the_port_rejects_fails_the_render_and_stores_nothing",
+]
+
+[[ability]]
+id = "ttl.interval"
+upstream = "A DateInterval TTL is added to now"
+status = "diverged"
+reason = "Rust Blade has no interval value: a template gives seconds or a date."
+tests = ["conformance/fixtures/calls.json#ttl-interval"]
+
+[[ability]]
+id = "ttl.other-types"
+upstream = "true stores 1 second, false nothing, and a non-numeric string 1 second"
+status = "diverged"
+reason = "These are type errors the engine reports; PHP's results are accidents of its comparisons."
+tests = [
+    "conformance/fixtures/calls.json#ttl-true",
+    "conformance/fixtures/calls.json#ttl-false",
+    "conformance/fixtures/calls.json#ttl-string-nonnumeric",
+    "crates/oxblade-cache/src/directive.rs::a_ttl_the_port_rejects_fails_the_render_and_stores_nothing",
+]
+
+[[ability]]
+id = "ttl.range"
+upstream = "Any TTL PHP can represent, up to the year 9999"
+status = "diverged"
+reason = "A TTL over 100 years is an error: the framework turns an expiry it cannot represent into an entry that never expires."
+tests = [
+    "conformance/fixtures/render.json#ttl-over-100-years",
+    "crates/oxblade-cache/tests/laravel.rs::a_configured_ttl_over_100_years_stops_the_boot",
+    "crates/oxblade-cache/src/directive.rs::a_ttl_the_port_rejects_fails_the_render_and_stores_nothing",
+]
+
+[[ability]]
+id = "config.enabled"
+upstream = "blade-cache-directive.enabled, default true: false skips every read and keeps every write"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "crates/oxblade-cache/tests/fixtures.rs::cache_calls_match_php",
+    "conformance/fixtures/render.json#disabled-renders-fresh",
+    "conformance/fixtures/render.json#disabled-then-enabled-reads-what-disabled-wrote",
+    "conformance/fixtures/calls.json#disabled-writes-without-reading",
+    "crates/oxblade-cache/src/directive.rs::a_disabled_directive_writes_without_reading",
+]
+
+[[ability]]
+id = "config.ttl"
+upstream = "blade-cache-directive.ttl, default 3600"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#default-ttl-from-config",
+    "crates/oxblade-cache/tests/laravel.rs::the_defaults_match_php",
+    "crates/oxblade-cache/tests/laravel.rs::the_provider_reads_its_configuration_from_the_environment",
+]
+
+[[ability]]
+id = "config.env"
+upstream = "BLADE_CACHE_DIRECTIVE_ENABLED and BLADE_CACHE_DIRECTIVE_TTL, with their defaults"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/laravel.rs::the_defaults_match_php",
+    "crates/oxblade-cache/tests/laravel.rs::the_provider_reads_its_configuration_from_the_environment",
+]
+
+[[ability]]
+id = "config.env-parsing"
+upstream = "PHP's env() conversion and truthiness for the two variables"
+status = "diverged"
+reason = "The framework parses the environment: false, 0, off, no and (false) all disable the directive, where PHP's truthiness leaves off and no on; the TTL must be a whole number of seconds, where PHP turns 1 hour into 1 second."
+tests = ["crates/oxblade-cache/tests/laravel.rs::the_environment_is_parsed_by_the_framework"]
+
+[[ability]]
+id = "config.runtime"
+upstream = "config()->set() between two renders takes effect at the next render"
+status = "diverged"
+reason = "Laravel for Rust builds its configuration when the application boots; there is no config()->set() between renders."
+
+[[ability]]
+id = "config.publish"
+upstream = "vendor:publish --tag=blade-cache-directive-config"
+status = "diverged"
+reason = "Laravel for Rust has no vendor:publish; the provider's configuration section has the same two keys and defaults, and an application overrides them in its own configuration."
+
+[[ability]]
+id = "provider.registration"
+upstream = "BladeCacheDirectiveServiceProvider registers the config and both directives"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/laravel.rs::a_route_caches_its_chunk_in_the_database_store",
+    "crates/oxblade-cache/tests/laravel.rs::a_name_conflict_stops_the_boot_with_its_message",
+]
+
+[[ability]]
+id = "provider.discovery"
+upstream = "The provider is auto-discovered from composer.json"
+status = "diverged"
+core = true
+reason = "Laravel for Rust has no package discovery: the application adds CacheServiceProvider to its providers."
+
+[[ability]]
+id = "facade.alias"
+upstream = "The BladeCacheDirective alias in extra.laravel.aliases"
+status = "diverged"
+reason = "The alias names a class the PHP package does not ship, and Laravel for Rust has no facade aliases."
+
+[[ability]]
+id = "block.nesting"
+upstream = "Nested @cache blocks"
+status = "diverged"
+reason = "Nested blocks keep their own keys. PHP's inner @endcache clears the outer block's key and TTL: after an inner miss the render fails with a warning, after an inner hit the outer chunk is stored under the inner key."
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#nested-blocks",
+    "conformance/fixtures/calls.json#nested-inner-miss",
+]
+
+[[ability]]
+id = "block.body"
+upstream = "The body may hold echoes, loops, includes, stacks and conditionals; it is stored verbatim"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#escaped-echo-inside",
+    "conformance/fixtures/render.json#cache-around-foreach",
+    "conformance/fixtures/render.json#inside-if-false",
+    "conformance/fixtures/render.json#body-with-include",
+    "conformance/fixtures/render.json#whitespace-kept",
+    "crates/oxblade-cache/src/directive.rs::a_body_that_depends_on_parent_is_written_and_not_stored",
+]
+
+[[ability]]
+id = "block.control-flow"
+upstream = "@break or @continue inside the body leaves before @endcache"
+status = "diverged"
+core = true
+reason = "The partial body is written and not stored, and the loop goes on. PHP leaves its output buffer open: after @break the view loses its beginning, after @continue the next chunk contains what followed."
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#break-inside-body",
+    "conformance/fixtures/render.json#continue-inside-body",
+    "crates/oxblade-cache/src/directive.rs::a_body_that_leaves_early_is_written_and_not_stored",
+]
+
+[[ability]]
+id = "block.plain-text"
+upstream = "A view rendered as plain text, such as the text alternative of a plain view mail"
+status = "diverged"
+core = true
+reason = "oxblade cannot capture a lazy body in a plain-text render, and a chunk cached from an HTML render is escaped for HTML, so @cache fails there on a hit and on a miss alike. A Markdown mail text part is an HTML render and is not affected."
+tests = [
+    "crates/oxblade-cache/src/directive.rs::a_plain_text_render_is_refused_before_the_store_is_used",
+    "crates/oxblade-cache/tests/laravel.rs::a_markdown_mail_renders_both_parts",
+]
+
+[[ability]]
+id = "body.error"
+upstream = "A body that throws stores nothing; the next render runs it again"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::render_cases_match_php",
+    "conformance/fixtures/render.json#throwing-body-stores-nothing",
+    "conformance/fixtures/calls.json#throwing-body",
+]
+
+[[ability]]
+id = "store.default"
+upstream = "The store is the application's default cache store, in its key namespace"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/fixtures.rs::cache_calls_match_php",
+    "crates/oxblade-cache/tests/laravel.rs::a_route_caches_its_chunk_in_the_database_store",
+]
+
+[[ability]]
+id = "store.drivers"
+upstream = "Every cache store driver the framework offers"
+status = "covered"
+core = true
+tests = [
+    "crates/oxblade-cache/tests/laravel.rs::the_memory_store_answers_a_plain_render_on_a_singlethread_runtime",
+    "crates/oxblade-cache/tests/laravel.rs::the_discard_store_never_hits",
+    "crates/oxblade-cache/tests/laravel.rs::the_database_store_answers_a_plain_render_on_a_multithread_runtime",
+    "crates/oxblade-cache/tests/laravel.rs::the_database_store_needs_render_blocking_on_a_singlethread_runtime",
+    "crates/oxblade-cache/tests/laravel.rs::the_redis_store_answers_a_plain_render",
+]
+
+[[ability]]
+id = "store.foreign-value"
+upstream = "An entry under the key that is not a chunk is echoed as PHP casts it"
+status = "diverged"
+core = true
+reason = "Such an entry is an error naming the key: chunks share the cache with the application's other values, and a cast would print a number or Array where markup belongs."
+tests = ["crates/oxblade-cache/tests/laravel.rs::an_entry_that_is_not_a_chunk_is_an_error"]
+
+[[ability]]
+id = "store.write-false"
+upstream = "A put() that returns false is ignored and the chunk is still echoed"
+status = "diverged"
+reason = "The framework's put() returns no false; a write that fails is an error that fails the render, as a store exception does in PHP."
+
+[[ability]]
+id = "store.exception"
+upstream = "An exception from the store fails the render"
+status = "covered"
+core = true
+tests = ["crates/oxblade-cache/tests/laravel.rs::a_store_error_fails_the_render"]

@@ -40,5 +40,8 @@
   earlier except writing the same key or removing it from the store.
 - **Limit keys built from free input.** A key per distinct request value, such as a search term, makes
   the store grow with the traffic.
+- **Keep what belongs to one request out of the block.** A chunk is shown to every request its key
+  matches, so a one-time token or another per-request value inside a cached block is reused by each of
+  them. Leave it out, or name it in the key.
 
 To report a vulnerability, see the repository's [security policy](../SECURITY.md).

@@ -1,8 +1,8 @@
 # Cookbook
 
-Each recipe caches one kind of view with `@cache`, from the template to the call that renders it. The package is installed and its provider registered as in [Getting started](getting-started.md).
+Tested Blade and Rust recipes for per-user fragments, versioned navigation, TTL testing, blocking stores, nested blocks and eviction.
 
-The templates and calls below are rendered by `crates/oxblade-cache/examples/cookbook.rs`, which CI
+The first three recipes below are rendered by `crates/oxblade-cache/examples/cookbook.rs`, which CI
 builds and runs.
 
 ## Cache a partial per user
@@ -115,3 +115,31 @@ driving the store while the render waits for it. Await it as a future.
 
 **Pitfall.** On the main runtime `render_blocking` is not needed, and there it only moves the render
 to a blocking thread. The `memory` and `discard` stores answer every runtime without it.
+
+## Nest blocks and evict with a zero TTL
+
+**Goal.** Compose nested `@cache` fragments with independent keys and TTLs, or force an entry to be evicted and skipped during preview renders by passing a TTL of `0`.
+
+**Template.** `resources/views/dashboard.blade.html`:
+
+```blade
+@cache('dashboard_frame_' + tenant.id.to_string(), now().add_hours(1))
+    <section class="frame">
+        @cache('sidebar_links_' + locale, 600)
+            <nav>{{ sidebar_title }}</nav>
+        @endcache
+    </section>
+@endcache
+```
+
+To evict a stale entry and render fresh output without changing the template structure, pass `0` as the TTL when preview mode is active:
+
+```blade
+@cache('article_' + article.id.to_string(), if is_preview { 0 } else { 1800 })
+    <article>{{ article.body }}</article>
+@endcache
+```
+
+**How it works.** Each nested block tracks its own key and TTL on an internal stack (unlike the PHP package, where closing an inner block clears the outer key). When a block's TTL resolves to `0` or less, the body renders, nothing is written, and any existing entry under that key is removed from the store.
+
+**Pitfall.** If the outer block hits the cache, the inner block is not evaluated at all—its shorter TTL only takes effect when the outer block misses. Put the shorter-TTL fragment outside the longer-TTL block if the inner block must refresh independently.

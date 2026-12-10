@@ -1,6 +1,6 @@
 # Laravel for Rust
 
-`CacheServiceProvider` adds the `@cache` and `@endcache` directives to oxblade in a Laravel for Rust application and reads their two settings from the environment.
+`CacheServiceProvider` registers `@cache` and `@endcache` on oxblade and loads its two environment settings.
 
 Community package, not affiliated with Laravel.
 

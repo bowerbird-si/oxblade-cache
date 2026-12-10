@@ -1,6 +1,6 @@
 # Getting started
 
-Add the crate to a Laravel for Rust application, register two service providers, and wrap any part of a Blade view in `@cache` and `@endcache` to store its rendered HTML in the application's cache.
+Install oxblade-cache, register its service provider after oxblade, and cache your first Blade fragment in Laravel for Rust.
 
 ## Install
 

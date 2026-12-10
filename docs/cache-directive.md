@@ -1,6 +1,6 @@
 # The cache directive
 
-`@cache(key, ttl)` starts a block and `@endcache` ends it: the HTML between the two is stored in the cache under `key` and echoed from the cache until the TTL passes.
+`@cache(key, ttl)` caches the rendered HTML between `@cache` and `@endcache` under `key` until the TTL expires.
 
 The directive follows the PHP package's order on every render:
 
@@ -23,6 +23,14 @@ concatenation or `format`:
 
 `null`, booleans, floats, lists and maps are render errors. They are evaluated and rejected before the
 body renders.
+
+```blade
+@cache('user_profile_' + user.id.to_string(), 600)
+    <section>
+        <h2>{{ user.name }}</h2>
+    </section>
+@endcache
+```
 
 A key must name everything its chunk depends on: the user, the locale, the tenant, any value the body
 reads. A hit skips the body, so an `@can` or `@auth` inside it does not run again. Chunks live in the
@@ -47,6 +55,18 @@ value, Laravel for Rust's cache has no entry without an expiry, and the other re
 accidents. A TTL over 100 years is an error too, because the framework turns an expiry it cannot
 represent into an entry that never expires.
 
+```blade
+{{-- Cache until 90 seconds from the application's clock --}}
+@cache('announcements_' + locale, now().add_seconds(90))
+    <p>{{ headline }}</p>
+@endcache
+
+{{-- TTL <= 0 renders the body, stores nothing and removes any cached entry for the key --}}
+@cache('preview_' + draft.id.to_string(), 0)
+    <article>{{ draft.title }}</article>
+@endcache
+```
+
 ## When caching is disabled
 
 With `BLADE_CACHE_DIRECTIVE_ENABLED=false` a block is rendered on every request and the stored result
@@ -65,6 +85,16 @@ conditionals work, and `@push` runs when the block renders and not when it is se
   stored.
 - **Nested `@cache` blocks** each keep their own key and TTL. PHP's nesting is broken: an inner
   `@endcache` clears the outer block's key.
+
+  ```blade
+  @cache('layout_shell_' + version, 3600)
+      <aside>
+          @cache('user_badge_' + user.id.to_string(), 300)
+              <span>{{ user.name }}</span>
+          @endcache
+      </aside>
+  @endcache
+  ```
 - **Plain-text renders refuse `@cache`.** A Markdown mail renders its text part from the same HTML
   chunk as its HTML part; a view rendered directly as plain text fails with a message that names the
   directive.

@@ -1,6 +1,6 @@
 # Security
 
-`@cache` stores HTML and replays it as trusted markup. The package parses no untrusted input, but what an application puts in a key and in a cached block decides who sees what.
+`@cache` stores and replays rendered HTML without re-escaping, so cache key design controls isolation and access.
 
 ## Trust boundaries
 

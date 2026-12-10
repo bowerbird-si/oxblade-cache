@@ -4,6 +4,22 @@ This page lists each `ryangjchandler/blade-cache-directive` construct and its eq
 
 ## Templates
 
+Side by side, a PHP Blade cached block translates directly to oxblade with explicit string concatenation and helper methods:
+
+```blade
+{{-- PHP Blade (ryangjchandler/blade-cache-directive) --}}
+@cache("user_profile_{$user->id}", now()->addMinutes(10))
+    <p>{{ $user->name }}</p>
+@endcache
+```
+
+```blade
+{{-- oxblade (oxblade-cache) --}}
+@cache('user_profile_' + user.id.to_string(), now().add_minutes(10))
+    <p>{{ user.name }}</p>
+@endcache
+```
+
 | PHP | Rust Blade |
 | --- | --- |
 | `@cache('sidebar', 300)` … `@endcache` | `@cache('sidebar', 300)` … `@endcache` |

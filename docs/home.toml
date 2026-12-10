@@ -18,6 +18,10 @@ title = "The application's own cache store"
 text = "Chunks live in the store `CACHE_STORE` selects, under the application's prefix: memory, database, redis or a custom driver."
 
 [[feature]]
+title = "Nested blocks and safe control flow"
+text = "Nested `@cache` blocks keep independent keys and TTLs, and `@break`, `@continue` and `@parent` inside a block never corrupt or poison cached output."
+
+[[feature]]
 title = "Checked against PHP"
 text = "Every case is rendered by the PHP package in a pinned image and replayed by the Rust tests, on the same clock and the same stores."
 
@@ -54,4 +58,15 @@ Application::configure()
         providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
         providers.add(CacheServiceProvider);
     })
+"""
+
+[[example]]
+title = "Test TTL expiry and blocking stores"
+text = "Advance the application clock to expire cached chunks, and wrap renders with `render_blocking` on single-threaded test runtimes."
+lang = "rust"
+code = """
+use oxblade_cache::laravel::render_blocking;
+
+app.travel(std::time::Duration::from_secs(301));
+let html = render_blocking(move || view("navigation", data).render()).await?;
 """

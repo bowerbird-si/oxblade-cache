@@ -1,6 +1,6 @@
 # Cache stores
 
-`@cache` uses the application's default cache store, the one `CACHE_STORE` selects, so chunks share the store's prefix and its lifetime with everything else the application caches.
+`@cache` stores HTML chunks in the application's default `CACHE_STORE`, sharing its prefix and expiry behavior.
 
 A view renders synchronously, on the thread that asked for it, and the framework's cache methods are
 asynchronous. The package runs each cache operation on that thread: it first polls the operation once

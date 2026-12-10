@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  KIT_SHA: 046431d9881ecb6df5c1f49927120ac78da2af93 # kit-v0.3.6
+  KIT_SHA: 11b1c936ea881f3736a2852e7698390dc88f60d9 # kit-v0.3.16
   VERSION: ${{ inputs.version }}
   RELEASE_CRATE: ${{ inputs.crate }}
 
@@ -63,6 +63,8 @@ jobs:
           rustup toolchain install "$rust_version" --profile minimal
       - name: Verify the release
         id: verify
+        env:
+          KIT_GITHUB_READ_TOKEN: ${{ github.token }}
         run: |
           python3 -I kit/bin/kit --root package release verify --version "$VERSION" --crate "$RELEASE_CRATE" \
             --artifacts "$RUNNER_TEMP/release-artifacts"

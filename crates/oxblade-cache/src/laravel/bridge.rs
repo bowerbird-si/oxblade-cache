@@ -58,8 +58,11 @@ pub(crate) enum Refusal<'a> {
     AfterPoll(&'a str),
     /// The store did not answer within [`WAIT`]: it was started and may still complete.
     TimedOut(&'a str),
-    /// The thread's runtime cannot block for the store: it has no timer, or the render runs inside a
-    /// `LocalSet`, which forbids blocking in place. The operation was started and may still complete.
+    /// The runtime was built without the timer that a store waiting for I/O needs: nothing was sent.
+    NoTimer(&'a str),
+    /// The thread cannot block for the store after it was asked: the render runs inside a `LocalSet`,
+    /// which forbids blocking in place, or the runtime has no timer. The operation was started and may
+    /// still complete.
     CannotWait(&'a str),
 }
 
@@ -71,6 +74,11 @@ pub(crate) fn run<F: Future>(future: F, at_once: bool, store: &str) -> Result<F:
     if thread == Thread::CannotWait && !at_once {
         return Err(Refusal::BeforePoll(store));
     }
+    // A store that waits for I/O needs the runtime's timer for its own work, so it is not asked on a
+    // runtime that has none: its first poll would panic there.
+    if !at_once && !has_timer() {
+        return Err(Refusal::NoTimer(store));
+    }
     let mut future = pin!(future);
     if let Poll::Ready(output) = future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
         return Ok(output);
@@ -78,11 +86,11 @@ pub(crate) fn run<F: Future>(future: F, at_once: bool, store: &str) -> Result<F:
     if thread == Thread::CannotWait {
         return Err(Refusal::AfterPoll(store));
     }
-    let handle = Handle::try_current().map_err(|_| Refusal::AfterPoll(store))?;
-    // `block_on` may not run on a worker unless the scheduler core was handed off first.
     if !can_wait(thread) {
         return Err(Refusal::CannotWait(store));
     }
+    let handle = Handle::try_current().map_err(|_| Refusal::AfterPoll(store))?;
+    // `block_on` may not run on a worker unless the scheduler core was handed off first.
     let waited = if thread == Thread::Worker {
         tokio::task::block_in_place(|| handle.block_on(tokio::time::timeout(WAIT, future.as_mut())))
     } else {
@@ -109,15 +117,18 @@ pub(crate) fn off_runtime<T>(render: impl FnOnce() -> T) -> T {
     render()
 }
 
-/// Whether the wait that `run` needs is allowed here: creating the timer, and on a worker handing
-/// its core off. Tokio answers both by panicking, so each is tried on its own, before the store's
-/// operation is at stake.
+/// Whether this thread's runtime has its timer enabled.
+///
+/// Tokio has no way to ask without panicking, so the attempt is made inside a catch. The panic hook
+/// still reports it, and a build with `panic = "abort"` stops there, as it would on any panic.
+fn has_timer() -> bool {
+    std::panic::catch_unwind(|| drop(tokio::time::timeout(WAIT, std::future::pending::<()>()))).is_ok()
+}
+
+/// Whether the wait that `run` needs is allowed here: a timer, and on a worker a core to hand off.
+/// `LocalSet` forbids that handoff, and answers the attempt by panicking the same way.
 fn can_wait(thread: Thread) -> bool {
-    std::panic::catch_unwind(|| {
-        drop(tokio::time::timeout(WAIT, std::future::pending::<()>()));
-        if thread == Thread::Worker {
-            tokio::task::block_in_place(|| ());
-        }
-    })
-    .is_ok()
+    has_timer()
+        && (thread != Thread::Worker
+            || std::panic::catch_unwind(|| tokio::task::block_in_place(|| ())).is_ok())
 }

@@ -11,13 +11,20 @@ store.
 **Fix.** Render with `render_blocking`, or use the `memory` store for that test. See
 [Cache stores](cache-stores.md).
 
+## `@cache` cannot use cache store `database`: it needs the runtime's timer, and this runtime was built without one
+
+**Cause.** The runtime was built without its timer, as `Builder::new_multi_thread().enable_io()` is
+without `enable_time()`. A store that waits for I/O needs the timer, so nothing was sent to it.
+
+**Fix.** Build the runtime with its timer enabled, as `Application::run` does, or use the `memory`
+store.
+
 ## `@cache` cannot use cache store `database`: it cannot be waited for on this thread
 
-**Cause.** The render runs inside a `LocalSet`, or on a runtime that was built without a timer. Tokio
-does not let a thread block for the store there. The operation was started and may still complete.
+**Cause.** The render runs inside a `LocalSet`, which does not let its thread block for the store. The
+read was started and may still complete.
 
-**Fix.** Render that view through `render_blocking` before the application enters the `LocalSet`, or
-build the runtime with its timer enabled.
+**Fix.** Render that view through `render_blocking` before the application enters the `LocalSet`.
 
 ## The store did not answer within 5 seconds
 

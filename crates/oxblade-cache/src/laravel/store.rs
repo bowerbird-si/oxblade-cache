@@ -34,20 +34,27 @@ impl RepositoryStore {
     fn at_once(&self) -> bool {
         at_once(
             laravel::config::config().cache.stores.get(self.repository.name()),
-            0,
+            &mut Vec::new(),
         )
     }
 }
 
 /// Whether a configured store answers without waiting: `memory` and `discard` do, and so does a
-/// failover that starts with one, because the first member that answers is the one used.
-fn at_once(config: Option<&StoreConfig>, depth: u8) -> bool {
+/// failover that starts with one, however long the chain of failovers, because the first member that
+/// answers is the one used. `seen` holds the failovers passed on the way, so a loop has no answer.
+fn at_once(config: Option<&StoreConfig>, seen: &mut Vec<String>) -> bool {
     match config {
         Some(StoreConfig::Memory | StoreConfig::Discard) => true,
-        Some(StoreConfig::Failover(failover)) if depth < 8 => failover
-            .stores
-            .first()
-            .is_some_and(|first| at_once(laravel::config::config().cache.stores.get(first), depth + 1)),
+        Some(StoreConfig::Failover(failover)) => {
+            let Some(first) = failover.stores.first() else {
+                return false;
+            };
+            if seen.iter().any(|name| name == first) {
+                return false;
+            }
+            seen.push(first.clone());
+            at_once(laravel::config::config().cache.stores.get(first), seen)
+        }
         _ => false,
     }
 }
@@ -91,34 +98,46 @@ fn backend(error: laravel::Error) -> Error {
     )
 }
 
+/// The way out of the refusals that come from a single-threaded runtime.
+const RENDER_BLOCKING: &str =
+    "Render the view through `oxblade_cache::laravel::render_blocking`, or use the `memory` store.";
+
 fn refused(refusal: Refusal<'_>) -> Error {
-    let (store, what) = match refusal {
+    let (store, what, way_out) = match refusal {
         Refusal::BeforePoll(store) => (
             store,
             "waits on I/O, and this view renders on a thread that cannot wait (a single-threaded \
              runtime); nothing was sent to the store",
+            RENDER_BLOCKING,
         ),
         Refusal::AfterPoll(store) => (
             store,
             "did not answer at once on a thread that cannot wait (a single-threaded runtime); the \
              operation was started and may still complete",
+            RENDER_BLOCKING,
         ),
         Refusal::TimedOut(store) => (
             store,
             "did not answer within 5 seconds; the operation was started and may still complete",
+            RENDER_BLOCKING,
+        ),
+        Refusal::NoTimer(store) => (
+            store,
+            "needs the runtime's timer, and this runtime was built without one; nothing was sent to \
+             the store",
+            "Build the runtime with its timer enabled, or use the `memory` store.",
         ),
         Refusal::CannotWait(store) => (
             store,
-            "cannot be waited for on this thread: the runtime has no timer, or the render runs \
-             inside a `LocalSet`; the operation was started and may still complete",
+            "cannot be waited for on this thread: the render runs inside a `LocalSet`, or the runtime \
+             has no timer; the operation was started and may still complete",
+            "Render the view through `oxblade_cache::laravel::render_blocking` before the application \
+             enters the `LocalSet`, or use the `memory` store.",
         ),
     };
     Error::new(
         ErrorKind::Render,
-        format!(
-            "`@cache` cannot use cache store `{store}`: it {what}. Render the view through \
-             `oxblade_cache::laravel::render_blocking`, or use the `memory` store."
-        ),
+        format!("`@cache` cannot use cache store `{store}`: it {what}. {way_out}"),
         None,
     )
 }

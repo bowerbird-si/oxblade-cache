@@ -64,8 +64,10 @@ grows the store with the traffic; `docs/security.md` says to keep such keyspaces
 **A store fails or does not answer.** A read or write that fails fails the render with the store's
 error. Nothing is served or stored on a guess. On a thread that cannot wait for I/O (a single-threaded
 runtime) and a store that needs to, the operation is refused: before it is sent when the store's driver
-is known to wait, otherwise after one poll, in which case it may still complete. A `put` that completes
-late writes the chunk the failed render had produced.
+is known to wait, otherwise after one poll, in which case it may still complete. Two more places
+cannot wait: a runtime without a timer refuses a store that waits for I/O before it is asked, and a
+render inside a `LocalSet` is refused after one poll. Both are errors, not the panics Tokio would
+raise. A `put` that completes late writes the chunk the failed render had produced.
 
 ## What the package does not protect
 

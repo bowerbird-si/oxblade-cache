@@ -15,6 +15,18 @@ use serde_json::{Value, json};
 /// A cached value and when it expires.
 type Entries = HashMap<String, (String, Option<Instant>)>;
 
+/// How a store waits before it answers.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Pace {
+    /// Not at all.
+    #[default]
+    AtOnce,
+    /// One yield, as a store whose answer needs another poll.
+    Yield,
+    /// The runtime's timer, as the framework's I/O drivers need it.
+    Timer,
+}
+
 /// An in-memory store that logs `get`, `put` and `forget` with the TTL the repository resolved.
 ///
 /// Clones share the values and the log.
@@ -23,8 +35,7 @@ pub struct RecordingStore {
     entries: Arc<Mutex<Entries>>,
     log: Arc<Mutex<Vec<Value>>>,
     failing: bool,
-    /// Yields once before each answer, as a store that waits for I/O does.
-    yielding: bool,
+    pace: Pace,
 }
 
 impl RecordingStore {
@@ -44,7 +55,15 @@ impl RecordingStore {
     /// A store that answers after one yield, as a store that waits for I/O does.
     pub fn yielding() -> Self {
         Self {
-            yielding: true,
+            pace: Pace::Yield,
+            ..Self::default()
+        }
+    }
+
+    /// A store that needs the runtime's timer before each answer, as the framework's I/O drivers do.
+    pub fn timed() -> Self {
+        Self {
+            pace: Pace::Timer,
             ..Self::default()
         }
     }
@@ -54,10 +73,12 @@ impl RecordingStore {
         std::mem::take(&mut *self.log.lock().unwrap())
     }
 
-    /// Waits as a store that reads from I/O does.
+    /// Waits before answering, as this store's pace says.
     async fn wait(&self) {
-        if self.yielding {
-            tokio::task::yield_now().await;
+        match self.pace {
+            Pace::AtOnce => {}
+            Pace::Yield => tokio::task::yield_now().await,
+            Pace::Timer => tokio::time::sleep(Duration::ZERO).await,
         }
     }
 

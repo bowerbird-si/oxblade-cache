@@ -15,23 +15,19 @@ for the store where waiting is allowed. Which stores work depends on where the r
 | `discard` | works | works | Every read misses, so every block is rendered and nothing is kept. |
 | `database` | works | needs `render_blocking` | Each read and each miss waits for a query. |
 | `redis` | works | needs `render_blocking` | Needs the framework's `redis` feature; Redis expires values on its own clock. |
-| `failover` | as its first store that answers | as that store | Tested with `memory` as its only store. |
+| `failover` | as its first store that answers | as that store | Tested with `memory` as its only store, and behind a chain of failovers. |
 | a custom driver | when it answers at once, or as `database` | as `database` | Tested with an in-memory custom driver on the main runtime. |
 
 The runtime `Application::run` starts is multi-threaded: a worker that waits for the cache hands its
 other work to another worker first. The framework's tests, `#[laravel::test]` and a plain
-`#[tokio::test]`, run on a single-threaded runtime, where only `memory` and `discard` answer a plain
-render.
+`#[tokio::test]`, run on a single-threaded runtime, where only `memory`, `discard` and a `failover`
+that leads to one of them answer a plain render.
 
 ## Waiting for the store
 
 On a single-threaded runtime, or on a thread with no runtime at all, a `database` or `redis` store is
 refused before anything is sent to it. The render fails with a message that names the store and the two
 ways out.
-
-Two more places cannot wait: a runtime that was built without a timer, and a render inside a
-`LocalSet`, which forbids blocking. There the store is asked, and the render then fails with a message
-that says so.
 
 The first is `render_blocking`, which runs the whole render on a blocking thread while the runtime keeps
 driving the store:
@@ -47,7 +43,12 @@ per render there.
 
 The second is the `memory` store, which answers every runtime.
 
+Two more places cannot wait. On a runtime that was built without its timer, a store that waits for I/O
+is refused before it is asked, because the store needs the timer itself. Inside a `LocalSet`, which
+forbids blocking, it is refused after it was asked. The render fails with a message that says which.
+
 ## What waiting costs
+
 
 On `database` and `redis`, every `@cache` block costs one read per render and one write per miss, and
 the request waits for each. A render that runs inside a database transaction must not share the

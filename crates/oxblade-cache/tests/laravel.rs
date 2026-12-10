@@ -292,16 +292,43 @@ async fn a_date_a_fraction_of_a_second_ahead_stores_the_chunk_for_one_second() -
     Ok(())
 }
 
-/// A runtime without a timer cannot run the wait, and a `LocalSet` forbids blocking in place. Both
-/// refuse the render with an error that names the store, where Tokio would panic.
+/// A store that waits for I/O needs the runtime's timer for its own work. On a runtime built without
+/// one it is refused before anything is sent to it, where its first poll would panic.
 #[test]
-fn a_thread_that_cannot_block_for_the_store_gets_an_error() -> Result<()> {
+fn a_runtime_without_a_timer_refuses_a_waiting_store_before_asking_it() -> Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
     let without_timer = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_io()
         .build()
         .unwrap();
-    let with_timer = tokio::runtime::Builder::new_multi_thread()
+    let store = RecordingStore::timed();
+    let setup = Setup::new().recording(store.clone()).view("page", PAGE);
+    let (_root, app) = runtime.block_on(setup.build());
+
+    let error = without_timer
+        .block_on(app.scope(async || {
+            laravel::view::view("page", serde_json::json!({}))
+                .render()
+                .map(|html| html.into_string())
+        }))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("needs the runtime's timer"), "{error}");
+    assert!(error.contains("`under-test`"), "{error}");
+    assert!(store.take().is_empty(), "nothing was sent to the store");
+    Ok(())
+}
+
+/// A `LocalSet` forbids blocking in place. A store that did not answer the first poll is refused
+/// there with an error, where Tokio would panic.
+#[test]
+fn a_local_set_refuses_a_store_that_did_not_answer_at_once() -> Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
@@ -309,47 +336,49 @@ fn a_thread_that_cannot_block_for_the_store_gets_an_error() -> Result<()> {
     let setup = Setup::new()
         .recording(RecordingStore::yielding())
         .view("page", PAGE);
-    let (_root, app) = with_timer.block_on(setup.build());
-    let page = || {
-        app.scope(async || {
-            laravel::view::view("page", serde_json::json!({}))
-                .render()
-                .map(|html| html.into_string())
-        })
-    };
+    let (_root, app) = runtime.block_on(setup.build());
 
-    let without_timer = without_timer.block_on(page()).unwrap_err().to_string();
-    assert!(
-        without_timer.contains("cannot be waited for on this thread"),
-        "{without_timer}"
-    );
-    let local_set = tokio::task::LocalSet::new()
-        .block_on(&with_timer, page())
+    let error = tokio::task::LocalSet::new()
+        .block_on(
+            &runtime,
+            app.scope(async || {
+                laravel::view::view("page", serde_json::json!({}))
+                    .render()
+                    .map(|html| html.into_string())
+            }),
+        )
         .unwrap_err()
         .to_string();
-    assert!(
-        local_set.contains("cannot be waited for on this thread"),
-        "{local_set}"
-    );
-    assert!(without_timer.contains("`under-test`") && local_set.contains("`under-test`"));
+    assert!(error.contains("cannot be waited for on this thread"), "{error}");
     Ok(())
 }
 
-/// The first member of a failover store that answers is the one used, so a failover that starts with
-/// `memory` answers a plain render on a single-threaded runtime too.
+/// The first member of a failover store that answers is the one used, so a failover that leads to
+/// `memory` answers a plain render on a single-threaded runtime too, however many failovers it takes.
 #[tokio::test]
 async fn a_failover_that_starts_with_memory_answers_a_plain_render() -> Result<()> {
-    let setup = Setup::new().config(|config| {
-        config.cache.add_store("spare", StoreConfig::Memory);
-        config.cache.default = "main".into();
-        config.cache.add_store("main", StoreConfig::failover(["spare"]));
-    });
-    let ticks = setup.ticks();
-    let (_root, app) = page(setup).await;
-    let first = render(&app, "page", serde_json::json!({})).await?;
-    assert_eq!(first, "Hello, tick 1\n");
-    assert_eq!(render(&app, "page", serde_json::json!({})).await?, first);
-    assert_eq!(ticks.load(Ordering::SeqCst), 1);
+    for hops in [1, 12] {
+        let setup = Setup::new().config(move |config| {
+            config.cache.add_store("spare", StoreConfig::Memory);
+            config.cache.default = "main".into();
+            config.cache.add_store("main", StoreConfig::failover(["hop-1"]));
+            for hop in 1..hops {
+                config.cache.add_store(
+                    format!("hop-{hop}"),
+                    StoreConfig::failover([format!("hop-{}", hop + 1)]),
+                );
+            }
+            config
+                .cache
+                .add_store(format!("hop-{hops}"), StoreConfig::failover(["spare"]));
+        });
+        let ticks = setup.ticks();
+        let (_root, app) = page(setup).await;
+        let first = render(&app, "page", serde_json::json!({})).await?;
+        assert_eq!(first, "Hello, tick 1\n", "{hops} failovers");
+        assert_eq!(render(&app, "page", serde_json::json!({})).await?, first);
+        assert_eq!(ticks.load(Ordering::SeqCst), 1);
+    }
     Ok(())
 }
 
@@ -361,6 +390,30 @@ async fn render_blocking_outside_an_application_is_an_error() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("needs a Laravel application"), "{error}");
+}
+
+/// Without a Tokio runtime there is no thread to render on, so the call is an error there too.
+#[test]
+fn render_blocking_without_a_tokio_runtime_is_an_error() -> Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let (_root, app) = runtime.block_on(Setup::new().view("page", PAGE).build());
+    drop(runtime);
+
+    let mut call =
+        std::pin::pin!(app.scope(async || { render_blocking(|| Ok::<_, laravel::Error>(())).await }));
+    let std::task::Poll::Ready(result) = call
+        .as_mut()
+        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+    else {
+        panic!("the call stayed pending");
+    };
+    let error = result.unwrap_err().to_string();
+    assert!(error.contains("needs a Tokio runtime"), "{error}");
+    Ok(())
 }
 
 #[tokio::test]

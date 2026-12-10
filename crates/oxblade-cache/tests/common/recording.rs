@@ -23,6 +23,8 @@ pub struct RecordingStore {
     entries: Arc<Mutex<Entries>>,
     log: Arc<Mutex<Vec<Value>>>,
     failing: bool,
+    /// Yields once before each answer, as a store that waits for I/O does.
+    yielding: bool,
 }
 
 impl RecordingStore {
@@ -39,9 +41,24 @@ impl RecordingStore {
         }
     }
 
+    /// A store that answers after one yield, as a store that waits for I/O does.
+    pub fn yielding() -> Self {
+        Self {
+            yielding: true,
+            ..Self::default()
+        }
+    }
+
     /// The operations since the last read, in the fixtures' shape: `{ fn, key, seconds? }`.
     pub fn take(&self) -> Vec<Value> {
         std::mem::take(&mut *self.log.lock().unwrap())
+    }
+
+    /// Waits as a store that reads from I/O does.
+    async fn wait(&self) {
+        if self.yielding {
+            tokio::task::yield_now().await;
+        }
     }
 
     fn check(&self) -> laravel::Result<()> {
@@ -54,6 +71,7 @@ impl RecordingStore {
 
 impl Store for RecordingStore {
     async fn get(&self, key: &str) -> laravel::Result<Option<String>> {
+        self.wait().await;
         self.check()?;
         self.log.lock().unwrap().push(json!({"fn": "get", "key": key}));
         let found = self
@@ -67,6 +85,7 @@ impl Store for RecordingStore {
     }
 
     async fn put(&self, key: &str, value: String, ttl: Duration) -> laravel::Result<()> {
+        self.wait().await;
         self.check()?;
         self.log
             .lock()
@@ -99,6 +118,7 @@ impl Store for RecordingStore {
     }
 
     async fn forget(&self, key: &str) -> laravel::Result<bool> {
+        self.wait().await;
         self.check()?;
         self.log.lock().unwrap().push(json!({"fn": "forget", "key": key}));
         Ok(self.entries.lock().unwrap().remove(key).is_some())

@@ -58,6 +58,9 @@ pub(crate) enum Refusal<'a> {
     AfterPoll(&'a str),
     /// The store did not answer within [`WAIT`]: it was started and may still complete.
     TimedOut(&'a str),
+    /// The thread's runtime cannot block for the store: it has no timer, or the render runs inside a
+    /// `LocalSet`, which forbids blocking in place. The operation was started and may still complete.
+    CannotWait(&'a str),
 }
 
 /// Runs one cache operation to completion on the current thread.
@@ -77,6 +80,9 @@ pub(crate) fn run<F: Future>(future: F, at_once: bool, store: &str) -> Result<F:
     }
     let handle = Handle::try_current().map_err(|_| Refusal::AfterPoll(store))?;
     // `block_on` may not run on a worker unless the scheduler core was handed off first.
+    if !can_wait(thread) {
+        return Err(Refusal::CannotWait(store));
+    }
     let waited = if thread == Thread::Worker {
         tokio::task::block_in_place(|| handle.block_on(tokio::time::timeout(WAIT, future.as_mut())))
     } else {
@@ -101,4 +107,17 @@ pub(crate) fn off_runtime<T>(render: impl FnOnce() -> T) -> T {
     OFF_RUNTIME.with(|flag| flag.set(true));
     let _reset = Reset;
     render()
+}
+
+/// Whether the wait that `run` needs is allowed here: creating the timer, and on a worker handing
+/// its core off. Tokio answers both by panicking, so each is tried on its own, before the store's
+/// operation is at stake.
+fn can_wait(thread: Thread) -> bool {
+    std::panic::catch_unwind(|| {
+        drop(tokio::time::timeout(WAIT, std::future::pending::<()>()));
+        if thread == Thread::Worker {
+            tokio::task::block_in_place(|| ());
+        }
+    })
+    .is_ok()
 }

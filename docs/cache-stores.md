@@ -15,7 +15,7 @@ for the store where waiting is allowed. Which stores work depends on where the r
 | `discard` | works | works | Every read misses, so every block is rendered and nothing is kept. |
 | `database` | works | needs `render_blocking` | Each read and each miss waits for a query. |
 | `redis` | works | needs `render_blocking` | Needs the framework's `redis` feature; Redis expires values on its own clock. |
-| `failover` | as its first store that answers | as that store | Not tested by this package. |
+| `failover` | as its first store that answers | as that store | Tested with `memory` as its only store. |
 | a custom driver | when it answers at once, or as `database` | as `database` | Tested with an in-memory custom driver on the main runtime. |
 
 The runtime `Application::run` starts is multi-threaded: a worker that waits for the cache hands its
@@ -28,6 +28,10 @@ render.
 On a single-threaded runtime, or on a thread with no runtime at all, a `database` or `redis` store is
 refused before anything is sent to it. The render fails with a message that names the store and the two
 ways out.
+
+Two more places cannot wait: a runtime that was built without a timer, and a render inside a
+`LocalSet`, which forbids blocking. There the store is asked, and the render then fails with a message
+that says so.
 
 The first is `render_blocking`, which runs the whole render on a blocking thread while the runtime keeps
 driving the store:

@@ -137,10 +137,10 @@ fn plain_text() -> Error {
     )
 }
 
-/// A date value's distance from the epoch in milliseconds, read with PHP's `U` (seconds) and `v`
-/// (milliseconds) so the fraction survives.
+/// A date value's distance from the epoch in microseconds, read with PHP's `U` (seconds) and `u`
+/// (microseconds) so every fraction of a second survives the rounding.
 fn epoch<'a>(cx: &DirectiveContext<'_, 'a>, date: &Value<'a>) -> Result<i64> {
-    let formatted = cx.format_date(date, "U.v")?;
+    let formatted = cx.format_date(date, "U.u")?;
     let unreadable = || {
         Error::new(
             ErrorKind::Render,
@@ -148,18 +148,18 @@ fn epoch<'a>(cx: &DirectiveContext<'_, 'a>, date: &Value<'a>) -> Result<i64> {
             None,
         )
     };
-    let Some((seconds, millis)) = formatted.split_once('.') else {
+    let Some((seconds, micros)) = formatted.split_once('.') else {
         return Err(unreadable());
     };
     let Some(seconds) = seconds.trim_start_matches('+').parse::<i64>().ok() else {
         return Err(unreadable());
     };
-    let Some(millis) = millis.parse::<i64>().ok() else {
+    let Some(micros) = micros.parse::<i64>().ok() else {
         return Err(unreadable());
     };
     seconds
-        .checked_mul(1000)
-        .and_then(|epoch| epoch.checked_add(millis))
+        .checked_mul(1_000_000)
+        .and_then(|epoch| epoch.checked_add(micros))
         .ok_or_else(unreadable)
 }
 
@@ -275,6 +275,7 @@ mod tests {
             ("-5", 0),
             ("now().add_seconds(3)", 3),
             ("now().add_seconds(3).add_milliseconds(200)", 4),
+            ("now().add_microseconds(100)", 1),
             ("now().sub_second()", 0),
             ("now().add_days(1)", 86400),
             ("now().add_hours(1)", 3600),

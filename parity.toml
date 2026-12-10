@@ -232,6 +232,7 @@ tests = [
     "conformance/fixtures/render.json#database-ttl-date",
     "conformance/fixtures/calls.json#ttl-date",
     "conformance/fixtures/calls.json#ttl-date-fraction",
+    "crates/oxblade-cache/tests/laravel.rs::a_date_a_fraction_of_a_second_ahead_stores_the_chunk_for_one_second",
 ]
 
 [[ability]]
@@ -476,6 +477,7 @@ tests = [
     "crates/oxblade-cache/tests/laravel.rs::the_database_store_answers_a_plain_render_on_a_multithread_runtime",
     "crates/oxblade-cache/tests/laravel.rs::the_database_store_needs_render_blocking_on_a_singlethread_runtime",
     "crates/oxblade-cache/tests/laravel.rs::the_redis_store_answers_a_plain_render",
+    "crates/oxblade-cache/tests/laravel.rs::a_failover_that_starts_with_memory_answers_a_plain_render",
 ]
 
 [[ability]]

@@ -12,7 +12,7 @@ use std::{
 
 use common::{Failed, RecordingStore, Result, Setup, Store, render};
 use laravel::{
-    config::{Config, Env},
+    config::{Config, Env, cache::StoreConfig},
     foundation::ServiceProvider,
     testing::{MakesConsoleRequests, MakesHttpRequests},
 };
@@ -263,6 +263,104 @@ async fn the_redis_store_answers_a_plain_render() -> Result<()> {
     assert_eq!(second, first);
     assert_eq!(ticks.load(Ordering::SeqCst), 1);
     Ok(())
+}
+
+/// Laravel rounds a date up to whole seconds: `ceil()` of the milliseconds between now and the date.
+/// So a date a fraction of a second ahead stores the chunk for one second, down to the microsecond.
+#[tokio::test]
+async fn a_date_a_fraction_of_a_second_ahead_stores_the_chunk_for_one_second() -> Result<()> {
+    let setup = Setup::new().view(
+        "page",
+        "@cache('g', now().add_microseconds(100))\nHello, tick {{ tick() }}\n@endcache\n",
+    );
+    let ticks = setup.ticks();
+    let (_root, app) = setup.build().await;
+    let first = render(&app, "page", serde_json::json!({})).await?;
+    assert_eq!(first, "Hello, tick 1\n");
+    assert_eq!(
+        render(&app, "page", serde_json::json!({})).await?,
+        first,
+        "the second render is a hit"
+    );
+    assert_eq!(ticks.load(Ordering::SeqCst), 1);
+    app.travel(Duration::from_secs(1));
+    assert_eq!(
+        render(&app, "page", serde_json::json!({})).await?,
+        "Hello, tick 2\n",
+        "one second later the entry has expired"
+    );
+    Ok(())
+}
+
+/// A runtime without a timer cannot run the wait, and a `LocalSet` forbids blocking in place. Both
+/// refuse the render with an error that names the store, where Tokio would panic.
+#[test]
+fn a_thread_that_cannot_block_for_the_store_gets_an_error() -> Result<()> {
+    let without_timer = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_io()
+        .build()
+        .unwrap();
+    let with_timer = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let setup = Setup::new()
+        .recording(RecordingStore::yielding())
+        .view("page", PAGE);
+    let (_root, app) = with_timer.block_on(setup.build());
+    let page = || {
+        app.scope(async || {
+            laravel::view::view("page", serde_json::json!({}))
+                .render()
+                .map(|html| html.into_string())
+        })
+    };
+
+    let without_timer = without_timer.block_on(page()).unwrap_err().to_string();
+    assert!(
+        without_timer.contains("cannot be waited for on this thread"),
+        "{without_timer}"
+    );
+    let local_set = tokio::task::LocalSet::new()
+        .block_on(&with_timer, page())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        local_set.contains("cannot be waited for on this thread"),
+        "{local_set}"
+    );
+    assert!(without_timer.contains("`under-test`") && local_set.contains("`under-test`"));
+    Ok(())
+}
+
+/// The first member of a failover store that answers is the one used, so a failover that starts with
+/// `memory` answers a plain render on a single-threaded runtime too.
+#[tokio::test]
+async fn a_failover_that_starts_with_memory_answers_a_plain_render() -> Result<()> {
+    let setup = Setup::new().config(|config| {
+        config.cache.add_store("spare", StoreConfig::Memory);
+        config.cache.default = "main".into();
+        config.cache.add_store("main", StoreConfig::failover(["spare"]));
+    });
+    let ticks = setup.ticks();
+    let (_root, app) = page(setup).await;
+    let first = render(&app, "page", serde_json::json!({})).await?;
+    assert_eq!(first, "Hello, tick 1\n");
+    assert_eq!(render(&app, "page", serde_json::json!({})).await?, first);
+    assert_eq!(ticks.load(Ordering::SeqCst), 1);
+    Ok(())
+}
+
+/// Outside an application's scope there is nothing to render with, so the call is an error.
+#[tokio::test]
+async fn render_blocking_outside_an_application_is_an_error() {
+    let error = render_blocking(|| Ok::<_, laravel::Error>(()))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("needs a Laravel application"), "{error}");
 }
 
 #[tokio::test]

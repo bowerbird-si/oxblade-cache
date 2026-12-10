@@ -18,17 +18,18 @@ use oxblade::{
 /// without expiry, so a larger TTL would silently mean forever.
 pub(crate) const MAX: Duration = Duration::from_secs(100 * 365 * 24 * 60 * 60);
 
-const MILLISECOND: i64 = 1000;
+const MICROSECOND: i64 = 1_000_000;
 
 /// Resolves the seconds a miss is stored for.
 ///
 /// `value` is the second argument of `@cache`, if any; without it `default` is used. `now` is the
-/// application clock's epoch in milliseconds, and `millis` gives a date value's epoch in milliseconds.
+/// application clock's epoch in microseconds, and `micros` gives a date value's epoch in microseconds:
+/// PHP's `ceil()` of the milliseconds between the two keeps every fraction of a second.
 pub(crate) fn resolve<'a>(
     value: Option<&Value<'a>>,
     default: Duration,
     now: i64,
-    mut millis: impl FnMut(&Value<'a>) -> Result<i64>,
+    mut micros: impl FnMut(&Value<'a>) -> Result<i64>,
 ) -> Result<Duration> {
     let duration = match value {
         None => default,
@@ -42,11 +43,11 @@ pub(crate) fn resolve<'a>(
             },
             Value::Null => return Err(null()),
             value if value.type_name() == "date" => {
-                let delta = millis(&value)?.checked_sub(now).ok_or_else(too_large)?;
+                let delta = micros(&value)?.checked_sub(now).ok_or_else(too_large)?;
                 seconds(if delta <= 0 {
                     0
                 } else {
-                    delta.checked_add(MILLISECOND - 1).ok_or_else(too_large)? / MILLISECOND
+                    delta.checked_add(MICROSECOND - 1).ok_or_else(too_large)? / MICROSECOND
                 })
             }
             other => return Err(invalid(other.type_name())),
@@ -180,14 +181,14 @@ mod tests {
     #[test]
     fn a_date_rounds_up_to_whole_seconds_from_now() {
         let date = Value::object(Date);
-        let mut now = 10_500;
-        let at = |millis: i64| resolve(Some(&date), seconds(1), now, |_| Ok(millis)).unwrap();
-        assert_eq!(at(10_500), Duration::ZERO, "the date is now");
-        assert_eq!(at(9_000), Duration::ZERO, "the date is past");
-        assert_eq!(at(10_501), seconds(1), "a millisecond away");
-        assert_eq!(at(11_500), seconds(1), "exactly one second away");
-        assert_eq!(at(11_501), seconds(2));
-        assert_eq!(at(20_999), seconds(11));
+        let mut now = 10_500_000;
+        let at = |micros: i64| resolve(Some(&date), seconds(1), now, |_| Ok(micros)).unwrap();
+        assert_eq!(at(10_500_000), Duration::ZERO, "the date is now");
+        assert_eq!(at(9_000_000), Duration::ZERO, "the date is past");
+        assert_eq!(at(10_500_001), seconds(1), "a microsecond away");
+        assert_eq!(at(11_500_000), seconds(1), "exactly one second away");
+        assert_eq!(at(11_500_001), seconds(2));
+        assert_eq!(at(20_999_999), seconds(11));
         now = i64::MAX;
         assert!(resolve(Some(&date), seconds(1), now, |_| Ok(i64::MIN)).is_err());
     }

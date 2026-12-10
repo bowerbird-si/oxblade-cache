@@ -1,6 +1,7 @@
 //! The application's default cache store behind the directive's synchronous `Store`.
 
 use laravel::cache::Repository;
+use laravel::config::cache::StoreConfig;
 use oxblade::error::{Error, ErrorKind, Result};
 use serde_json::Value;
 
@@ -31,12 +32,23 @@ struct RepositoryStore {
 impl RepositoryStore {
     /// Whether the store's configured driver answers without waiting.
     fn at_once(&self) -> bool {
-        use laravel::config::cache::StoreConfig;
-
-        matches!(
+        at_once(
             laravel::config::config().cache.stores.get(self.repository.name()),
-            Some(StoreConfig::Memory | StoreConfig::Discard)
+            0,
         )
+    }
+}
+
+/// Whether a configured store answers without waiting: `memory` and `discard` do, and so does a
+/// failover that starts with one, because the first member that answers is the one used.
+fn at_once(config: Option<&StoreConfig>, depth: u8) -> bool {
+    match config {
+        Some(StoreConfig::Memory | StoreConfig::Discard) => true,
+        Some(StoreConfig::Failover(failover)) if depth < 8 => failover
+            .stores
+            .first()
+            .is_some_and(|first| at_once(laravel::config::config().cache.stores.get(first), depth + 1)),
+        _ => false,
     }
 }
 
@@ -94,6 +106,11 @@ fn refused(refusal: Refusal<'_>) -> Error {
         Refusal::TimedOut(store) => (
             store,
             "did not answer within 5 seconds; the operation was started and may still complete",
+        ),
+        Refusal::CannotWait(store) => (
+            store,
+            "cannot be waited for on this thread: the runtime has no timer, or the render runs \
+             inside a `LocalSet`; the operation was started and may still complete",
         ),
     };
     Error::new(

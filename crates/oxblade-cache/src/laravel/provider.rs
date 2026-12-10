@@ -63,8 +63,9 @@ impl ServiceProvider for CacheServiceProvider {
 ///
 /// On the runtime `Application::run` starts, every cache store answers a plain render. On a
 /// single-threaded runtime, as `#[laravel::test]` uses, only the `memory` and `discard` stores do; the
-/// `database` and `redis` stores need this function. Await it as a future, so the runtime keeps driving
-/// the store while the render waits for it.
+/// the `database` and `redis` stores need this function. Await it as a future inside the application's
+/// scope, so the runtime keeps driving the store while the render waits for it; outside the scope it
+/// is an error.
 ///
 /// ```no_run
 /// use laravel::{Application, view::{Html, view}};
@@ -78,5 +79,12 @@ where
     F: FnOnce() -> laravel::Result<T> + Send + 'static,
     T: Send + 'static,
 {
+    if laravel::context::Context::current().is_none() {
+        return Err(std::io::Error::other(
+            "`oxblade_cache::laravel::render_blocking` needs a Laravel application on this thread: \
+             await it inside `Application::scope`",
+        )
+        .into());
+    }
     laravel::task::spawn_blocking(move || super::bridge::off_runtime(render)).await?
 }

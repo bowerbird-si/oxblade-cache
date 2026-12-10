@@ -7,8 +7,6 @@ directives. The HTML a block renders is stored in the application's default cach
 there until it expires. On a hit the body is not rendered, so a chunk skips every helper, query and loop
 inside it. Community package, not affiliated with Laravel.
 
-The package is in development and not released yet; install it from Git.
-
 | If you want to… | Read |
 | --- | --- |
 | Install the package and render a first cached block | [Getting started](getting-started.md) |

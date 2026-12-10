@@ -1,7 +1,7 @@
 # oxblade-cache
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-cache/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-cache/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/oxblade-cache/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2087%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-cache/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-cache/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxblade-cache?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxblade-cache) [![docs.rs](https://img.shields.io/docsrs/oxblade-cache?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxblade-cache) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2087%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Rust port of [`ryangjchandler/blade-cache-directive`](https://github.com/ryangjchandler/blade-cache-directive): cache chunks of a Blade template with @cache and @endcache in oxblade and Laravel for Rust's cache store.
@@ -11,13 +11,11 @@ the stored chunk until it expires. On a hit the body is not rendered at all, so 
 loops inside it cost nothing. The second argument is a TTL in seconds or a date; without it the chunk
 lives for the configured hour. Output is tested against fixtures that PHP itself generates.
 
-**Status:** in development, not released yet. Install it from Git until the first release.
-
 ## Quick start
 
 ```toml
 [dependencies]
-oxblade-cache = { git = "https://github.com/bowerbird-si/oxblade-cache" }
+oxblade-cache = "0.1"
 ```
 
 ```rust

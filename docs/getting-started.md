@@ -8,11 +8,9 @@ Add the crate and [oxblade](https://github.com/bowerbird-si/oxblade) to `Cargo.t
 
 ```toml
 [dependencies]
-oxblade-cache = { git = "https://github.com/bowerbird-si/oxblade-cache" }
+oxblade-cache = "0.1"
 oxblade-laravel = "0.5"
 ```
-
-The crate is not released yet; the Git dependency goes away with the first release.
 
 ## Register the providers
 

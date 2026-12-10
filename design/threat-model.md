@@ -89,10 +89,10 @@ stores and the thread refusals are covered by `crates/oxblade-cache/tests/larave
   stores nothing, that a foreign entry is refused and named, and that a hit answers exactly as its miss
   did.
 
-Recorded run on 2026-12-07 against candidate commit `d196784c0206` (`crates/oxblade-cache` tree
-`1f7f3f4ed8c7`, oxblade 0.3.4 as `fuzz/Cargo.lock` pins it, `rustc 1.102.0-nightly (5f4effd57
+Recorded run on 2026-12-10 against candidate commit `6c71cc496191` (`crates/oxblade-cache` tree
+`ae724563bc8e`, oxblade 0.5.2 as `fuzz/Cargo.lock` pins it, `rustc 1.102.0-nightly (5f4effd57
 2026-11-13)`, `cargo-fuzz 0.13.2`, AddressSanitizer, `-max_total_time=60`):
 
 | Target | Seeds | Duration | Executions | Coverage / features | Crashes |
 | --- | --- | --- | --- | --- | --- |
-| `arguments` | 19 | 61 s | 2,709 | 5,290 / 13,194 | 0 |
+| `arguments` | 19 | 61 s | 2,501 | 5,757 / 14,356 | 0 |

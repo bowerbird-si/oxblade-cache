@@ -8,8 +8,9 @@ Add the crate and [oxblade](https://github.com/bowerbird-si/oxblade) to `Cargo.t
 
 ```toml
 [dependencies]
-oxblade-cache = "0.1"
-oxblade-laravel = "0.5"
+laravel-rust = "0.3"
+oxblade-laravel = "0.6"
+oxblade-cache = "0.2"
 ```
 
 ## Register the providers

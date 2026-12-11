@@ -15,7 +15,7 @@ lives for the configured hour. Output is tested against fixtures that PHP itself
 
 ```toml
 [dependencies]
-oxblade-cache = "0.1"
+oxblade-cache = "0.2"
 ```
 
 ```rust
@@ -159,7 +159,7 @@ The [guide](docs/index.md) covers the TTL forms, the cache stores and the differ
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `oxblade-cache` | `laravel-rust` 0.2 | 0.2.0 | 0.2.0 | 1.99 |
+| `oxblade-cache` | `laravel-rust` 0.3 | 0.3.0 | 0.3.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->

@@ -1,6 +1,6 @@
 # oxblade-cache: port plan
 
-Dated 5 December 2026. Issue GIN-4082. Revised after two plan reviews on the same day. Read this with
+Dated 5 December 2026. Revised after two plan reviews on the same day. Read this with
 `parity.toml`, which holds one row per ability named in section 2 and, for each, the tests and cases that
 prove it.
 

@@ -15,16 +15,16 @@ homepage.workspace = true
 authors.workspace = true
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
-laravel-rust-format-core = "0.1"
-oxblade = { version = "0.5.2", default-features = false }
-oxblade-laravel = { version = "0.5.2", default-features = false }
+laravel-rust = { version = "0.3", default-features = false }
+laravel-rust-format-core = "0.2"
+oxblade = { version = "0.6", default-features = false }
+oxblade-laravel = { version = "0.6", default-features = false }
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "time"] }
 
 [dev-dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite", "redis"] }
-oxblade-laravel = { version = "0.5.2", features = ["mail"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "redis"] }
+oxblade-laravel = { version = "0.6", features = ["mail"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 

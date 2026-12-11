@@ -18,7 +18,7 @@ use laravel::{
         cache::{DatabaseStore, StoreConfig},
         database::ConnectionConfig,
     },
-    db::{self, DatabaseManager},
+    db::DatabaseManager,
     foundation::Providers,
     time::Timestamp,
 };
@@ -333,11 +333,11 @@ async fn create_cache_table(app: &Application) -> laravel::Result<()> {
     app.resolve::<DatabaseManager>()
         .await
         .default_connection()?
-        .query(db::sqlx::AssertSqlSafe(
+        .query(
             "CREATE TABLE IF NOT EXISTS laravel_cache (\
              \"key\" VARCHAR(255) NOT NULL PRIMARY KEY, \"value\" TEXT NOT NULL, \
              expiration TIMESTAMP(6) NOT NULL)",
-        ))
+        )
         .statement()
         .await?;
     Ok(())

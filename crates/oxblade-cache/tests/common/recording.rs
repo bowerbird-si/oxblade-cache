@@ -37,6 +37,7 @@ pub struct RecordingStore {
     failing: bool,
     fail_put: bool,
     pace: Pace,
+    gate: Option<tokio::sync::mpsc::UnboundedSender<tokio::sync::oneshot::Sender<()>>>,
 }
 
 impl RecordingStore {
@@ -76,6 +77,14 @@ impl RecordingStore {
         }
     }
 
+    /// A store that waits for a task on the caller's runtime to acknowledge each operation.
+    pub fn gated(gate: tokio::sync::mpsc::UnboundedSender<tokio::sync::oneshot::Sender<()>>) -> Self {
+        Self {
+            gate: Some(gate),
+            ..Self::default()
+        }
+    }
+
     /// The operations since the last read, in the fixtures' shape: `{ fn, key, seconds? }`.
     pub fn take(&self) -> Vec<Value> {
         std::mem::take(&mut *self.log.lock().unwrap())
@@ -83,6 +92,11 @@ impl RecordingStore {
 
     /// Waits before answering, as this store's pace says.
     async fn wait(&self) {
+        if let Some(gate) = &self.gate {
+            let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
+            gate.send(reply_tx).unwrap();
+            reply_rx.await.unwrap();
+        }
         match self.pace {
             Pace::AtOnce => {}
             Pace::Yield => tokio::task::yield_now().await,

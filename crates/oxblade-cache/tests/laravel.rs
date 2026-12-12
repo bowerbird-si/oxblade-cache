@@ -362,6 +362,52 @@ fn a_local_set_can_render_with_a_waiting_store() -> Result<()> {
     Ok(())
 }
 
+/// A waiting render spawned on a single-worker multi-thread runtime must hand off its worker core so
+/// an application-runtime task driving the cache connection (such as a shared Redis driver) can run.
+#[test]
+fn a_worker_spawned_render_does_not_starve_a_store_driven_by_the_application_runtime() -> Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+
+    runtime.block_on(async move {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<tokio::sync::oneshot::Sender<()>>();
+        let driver = tokio::spawn(async move {
+            while let Some(reply) = rx.recv().await {
+                let _ = reply.send(());
+            }
+        });
+
+        let store = RecordingStore::gated(tx);
+        let setup = Setup::new().recording(store.clone()).view("page", PAGE);
+        let ticks = setup.ticks();
+        let (_root, app) = setup.build().await;
+
+        let first = tokio::spawn({
+            let app = app.clone();
+            async move { render(&app, "page", serde_json::json!({})).await }
+        })
+        .await
+        .unwrap()?;
+        let second = tokio::spawn({
+            let app = app.clone();
+            async move { render(&app, "page", serde_json::json!({})).await }
+        })
+        .await
+        .unwrap()?;
+        assert_eq!(first, "Hello, tick 1\n");
+        assert_eq!(second, first);
+        assert_eq!(ticks.load(Ordering::SeqCst), 1);
+        assert_eq!(store.take().len(), 3);
+
+        driver.abort();
+        Ok::<(), laravel::Error>(())
+    })?;
+    Ok(())
+}
+
 /// The first member of a failover store that answers is the one used, so a failover that leads to
 /// `memory` answers a plain render on a single-threaded runtime too, however many failovers it takes.
 #[tokio::test]

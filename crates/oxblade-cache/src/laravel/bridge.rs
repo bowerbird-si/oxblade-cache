@@ -83,7 +83,19 @@ where
     let task = runtime.spawn(async move {
         let _ = send.send(future.await);
     });
-    match receive.recv_timeout(limit) {
+    // On a spawned multi-thread worker, hand off the scheduler core so waiting on
+    // the store cannot starve I/O tasks (such as a shared Redis connection) running
+    // on the application's runtime.
+    let on_worker = !OFF_RUNTIME.with(Cell::get)
+        && Handle::try_current()
+            .is_ok_and(|handle| handle.runtime_flavor() == RuntimeFlavor::MultiThread)
+        && tokio::task::try_id().is_some();
+    let received = if on_worker {
+        tokio::task::block_in_place(|| receive.recv_timeout(limit))
+    } else {
+        receive.recv_timeout(limit)
+    };
+    match received {
         Ok(output) => Ok(output),
         Err(RecvTimeoutError::Disconnected) => Err(Refusal::Stopped(store)),
         Err(RecvTimeoutError::Timeout) => {

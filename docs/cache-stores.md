@@ -43,8 +43,11 @@ per render there.
 
 The second is the `memory` store, which answers every runtime.
 
-The dedicated runtime drives I/O and timers for the operation. A plain render on a multi-threaded
-runtime can use a waiting store even inside a `LocalSet` or when that runtime has no timer.
+The dedicated runtime drives I/O and timers for the operation, and a spawned multi-threaded worker
+hands off its scheduler core while waiting so shared cache I/O tasks on the application runtime can
+keep running. A plain render on a multi-threaded runtime can use a waiting store even when that
+runtime has no timer (or in `LocalSet::block_on`); inside `LocalSet::spawn_local`, where Tokio
+forbids `block_in_place`, use `render_blocking`.
 
 ## What waiting costs
 
@@ -62,7 +65,8 @@ cancellation. Work already sent to the backend may still finish.
 - An operation that does not answer within 5 seconds fails the render. An operation already sent to the backend may still
   complete.
 - An entry under the key that is not a chunk, such as a number another part of the application cached,
-  fails the render and names the key. PHP casts whatever it finds.
+  fails the render and names the key, except a stored `null`, which counts as a miss and is replaced
+  when the body renders. PHP casts whatever it finds.
 
 An earlier write that completes after a timeout may supply the next render. The directive makes one
 attempt per operation.

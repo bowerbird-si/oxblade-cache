@@ -169,7 +169,7 @@ The [guide](docs/index.md) covers the TTL forms, the cache stores and the differ
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-42 tests · 88 PHP fixtures · 1 fuzz target (counted by `kit readme`)
+43 tests · 88 PHP fixtures · 1 fuzz target (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

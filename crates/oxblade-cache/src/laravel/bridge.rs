@@ -87,8 +87,7 @@ where
     // the store cannot starve I/O tasks (such as a shared Redis connection) running
     // on the application's runtime.
     let on_worker = !OFF_RUNTIME.with(Cell::get)
-        && Handle::try_current()
-            .is_ok_and(|handle| handle.runtime_flavor() == RuntimeFlavor::MultiThread)
+        && Handle::try_current().is_ok_and(|handle| handle.runtime_flavor() == RuntimeFlavor::MultiThread)
         && tokio::task::try_id().is_some();
     let received = if on_worker {
         tokio::task::block_in_place(|| receive.recv_timeout(limit))

@@ -62,7 +62,10 @@ fn at_once(config: Option<&StoreConfig>, seen: &mut Vec<String>) -> bool {
 impl Store for RepositoryStore {
     fn get(&self, key: &str) -> Result<Option<String>> {
         let name = self.repository.name();
-        let found: Option<Value> = bridge::run(self.repository.get(key), self.at_once(), name)
+        let repository = self.repository.clone();
+        let owned_key = key.to_owned();
+        let operation = async move { repository.get(&owned_key).await };
+        let found: Option<Value> = bridge::run(operation, self.at_once(), name)
             .map_err(refused)?
             .map_err(backend)?;
         match found {
@@ -79,13 +82,13 @@ impl Store for RepositoryStore {
     }
 
     fn put(&self, key: &str, html: &str, ttl: std::time::Duration) -> Result<()> {
-        bridge::run(
-            self.repository.put(key, html, ttl),
-            self.at_once(),
-            self.repository.name(),
-        )
-        .map_err(refused)?
-        .map_err(backend)
+        let repository = self.repository.clone();
+        let key = key.to_owned();
+        let html = html.to_owned();
+        let operation = async move { repository.put(&key, html, ttl).await };
+        bridge::run(operation, self.at_once(), self.repository.name())
+            .map_err(refused)?
+            .map_err(backend)
     }
 }
 
@@ -118,22 +121,17 @@ fn refused(refusal: Refusal<'_>) -> Error {
         ),
         Refusal::TimedOut(store) => (
             store,
-            "did not answer within 5 seconds; the operation was started and may still complete",
+            "did not answer within 5 seconds; an operation already sent to the store may still complete",
             RENDER_BLOCKING,
         ),
-        Refusal::NoTimer(store) => (
-            store,
-            "needs the runtime's timer, and this runtime was built without one; nothing was sent to \
-             the store",
-            "Build the runtime with its timer enabled, or use the `memory` store.",
-        ),
-        Refusal::CannotWait(store) => (
-            store,
-            "cannot be waited for on this thread: the render runs inside a `LocalSet`, or the runtime \
-             has no timer; the operation was started and may still complete",
-            "Render the view through `oxblade_cache::laravel::render_blocking` before the application \
-             enters the `LocalSet`, or use the `memory` store.",
-        ),
+        Refusal::Stopped(store) => (store, "stopped before answering", RENDER_BLOCKING),
+        Refusal::Start(store, error) => {
+            return Error::new(
+                ErrorKind::Render,
+                format!("`@cache` could not start the runtime for cache store `{store}`: {error}"),
+                None,
+            );
+        }
     };
     Error::new(
         ErrorKind::Render,

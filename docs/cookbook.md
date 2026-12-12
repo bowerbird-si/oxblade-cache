@@ -110,11 +110,11 @@ let blocking = oxblade_cache::laravel::render_blocking(move || {
 assert_eq!(blocking.as_str(), after.as_str());
 ```
 
-**How it works.** `render_blocking` runs the whole render on a blocking thread, so the runtime keeps
-driving the store while the render waits for it. Await it as a future.
+**How it works.** Await `render_blocking` to run the whole render on a blocking thread. Waiting
+store operations run on a dedicated runtime.
 
-**Pitfall.** On the main runtime `render_blocking` is not needed, and there it only moves the render
-to a blocking thread. The `memory` and `discard` stores answer every runtime without it.
+**When to use it.** A plain render can use waiting stores on the application's multi-threaded
+runtime. The `memory` and `discard` stores also answer a plain render on single-threaded runtimes.
 
 ## Nest blocks and evict with a zero TTL
 

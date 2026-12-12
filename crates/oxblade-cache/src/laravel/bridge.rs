@@ -1,134 +1,136 @@
 //! Reaching the cache repository's async methods from a synchronous view render.
-//!
-//! `Engine::render` runs on the caller's thread and the application's task-local context stays on that
-//! thread. So a cache operation is polled once without waiting, which finishes for the `memory` and
-//! `discard` stores; otherwise the thread blocks for it where that is allowed.
 
 use std::{
     cell::Cell,
     future::Future,
-    pin::pin,
+    sync::{
+        LazyLock,
+        mpsc::{RecvTimeoutError, sync_channel},
+    },
     task::{Context, Poll, Waker},
     time::Duration,
 };
 
-use tokio::runtime::{Handle, RuntimeFlavor};
+use laravel::context::Context as LaravelContext;
+use tokio::runtime::{Builder, Handle, Runtime, RuntimeFlavor};
 
-/// How long one cache operation may wait for its store.
-///
-/// The bound is cooperative: it fires when the runtime's time driver can run, and it cannot interrupt a
-/// poll that does not return.
-pub(crate) const WAIT: Duration = Duration::from_secs(5);
+const WAIT: Duration = Duration::from_secs(5);
+
+// The store may need both I/O and timers. Keep it independent of the runtime driving the render.
+static STORE_RUNTIME: LazyLock<std::io::Result<Runtime>> = LazyLock::new(|| {
+    Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_name("oxblade-cache")
+        .enable_all()
+        .build()
+});
 
 thread_local! {
-    // Set while a render runs through `render_blocking`.
     static OFF_RUNTIME: Cell<bool> = const { Cell::new(false) };
 }
 
-/// The kind of thread that asks for the store.
-#[derive(Clone, Copy, PartialEq)]
-enum Thread {
-    /// A worker of a multi-thread runtime: `block_in_place` can hand off its core.
-    Worker,
-    /// A blocking-pool thread that `render_blocking` entered: it may simply block.
-    OffRuntime,
-    /// Anything else: a worker of a single-threaded runtime, or a thread outside any runtime.
-    CannotWait,
+fn can_wait() -> bool {
+    OFF_RUNTIME.with(Cell::get)
+        || Handle::try_current().is_ok_and(|handle| handle.runtime_flavor() == RuntimeFlavor::MultiThread)
 }
 
-fn thread() -> Thread {
-    let Ok(handle) = Handle::try_current() else {
-        return Thread::CannotWait;
-    };
-    if OFF_RUNTIME.with(Cell::get) {
-        Thread::OffRuntime
-    } else if handle.runtime_flavor() == RuntimeFlavor::MultiThread {
-        Thread::Worker
-    } else {
-        Thread::CannotWait
-    }
-}
-
-/// Why an operation did not run, with the store's name.
+/// Why an operation did not finish, with the store's name.
+#[derive(Debug)]
 pub(crate) enum Refusal<'a> {
-    /// The thread cannot wait and the store is not known to answer at once: nothing was sent.
     BeforePoll(&'a str),
-    /// The store did not answer on the first poll and the thread cannot wait: it was started and may
-    /// still complete.
     AfterPoll(&'a str),
-    /// The store did not answer within [`WAIT`]: it was started and may still complete.
     TimedOut(&'a str),
-    /// The runtime was built without the timer that a store waiting for I/O needs: nothing was sent.
-    NoTimer(&'a str),
-    /// The thread cannot block for the store after it was asked: the render runs inside a `LocalSet`,
-    /// which forbids blocking in place, or the runtime has no timer. The operation was started and may
-    /// still complete.
-    CannotWait(&'a str),
+    Start(&'a str, &'a std::io::Error),
+    Stopped(&'a str),
 }
 
-/// Runs one cache operation to completion on the current thread.
-///
-/// `at_once` says the store's configured driver answers without waiting (`memory`, `discard`).
-pub(crate) fn run<F: Future>(future: F, at_once: bool, store: &str) -> Result<F::Output, Refusal<'_>> {
-    let thread = thread();
-    if thread == Thread::CannotWait && !at_once {
+/// Polls an immediate store on the render thread, or sends the operation to the store runtime.
+pub(crate) fn run<'a, F>(future: F, at_once: bool, store: &'a str) -> Result<F::Output, Refusal<'a>>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let mut future = Box::pin(future);
+    if at_once {
+        if let Poll::Ready(output) = future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            return Ok(output);
+        }
+        if !can_wait() {
+            return Err(Refusal::AfterPoll(store));
+        }
+    } else if !can_wait() {
         return Err(Refusal::BeforePoll(store));
     }
-    // A store that waits for I/O needs the runtime's timer for its own work, so it is not asked on a
-    // runtime that has none: its first poll would panic there.
-    if !at_once && !has_timer() {
-        return Err(Refusal::NoTimer(store));
-    }
-    let mut future = pin!(future);
-    if let Poll::Ready(output) = future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-        return Ok(output);
-    }
-    if thread == Thread::CannotWait {
-        return Err(Refusal::AfterPoll(store));
-    }
-    if !can_wait(thread) {
-        return Err(Refusal::CannotWait(store));
-    }
-    let handle = Handle::try_current().map_err(|_| Refusal::AfterPoll(store))?;
-    // `block_on` may not run on a worker unless the scheduler core was handed off first.
-    let waited = if thread == Thread::Worker {
-        tokio::task::block_in_place(|| handle.block_on(tokio::time::timeout(WAIT, future.as_mut())))
-    } else {
-        handle.block_on(tokio::time::timeout(WAIT, future.as_mut()))
-    };
-    match waited {
+
+    let context = LaravelContext::current().ok_or(Refusal::BeforePoll(store))?;
+    let runtime = STORE_RUNTIME
+        .as_ref()
+        .map_err(|error| Refusal::Start(store, error))?;
+    wait(runtime, context.scope(future), WAIT, store)
+}
+
+fn wait<'a, F>(
+    runtime: &Runtime,
+    future: F,
+    limit: Duration,
+    store: &'a str,
+) -> Result<F::Output, Refusal<'a>>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let (send, receive) = sync_channel(1);
+    let task = runtime.spawn(async move {
+        let _ = send.send(future.await);
+    });
+    match receive.recv_timeout(limit) {
         Ok(output) => Ok(output),
-        Err(_elapsed) => Err(Refusal::TimedOut(store)),
+        Err(RecvTimeoutError::Disconnected) => Err(Refusal::Stopped(store)),
+        Err(RecvTimeoutError::Timeout) => {
+            task.abort();
+            Err(Refusal::TimedOut(store))
+        }
     }
 }
 
 /// Sets the current thread's flag for the duration of a render.
 pub(crate) fn off_runtime<T>(render: impl FnOnce() -> T) -> T {
-    struct Reset;
+    struct Reset(bool);
 
     impl Drop for Reset {
         fn drop(&mut self) {
-            OFF_RUNTIME.with(|flag| flag.set(false));
+            OFF_RUNTIME.with(|flag| flag.set(self.0));
         }
     }
 
-    OFF_RUNTIME.with(|flag| flag.set(true));
-    let _reset = Reset;
+    let _reset = Reset(OFF_RUNTIME.with(|flag| flag.replace(true)));
     render()
 }
 
-/// Whether this thread's runtime has its timer enabled.
-///
-/// Tokio has no way to ask without panicking, so the attempt is made inside a catch. The panic hook
-/// still reports it, and a build with `panic = "abort"` stops there, as it would on any panic.
-fn has_timer() -> bool {
-    std::panic::catch_unwind(|| drop(tokio::time::timeout(WAIT, std::future::pending::<()>()))).is_ok()
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// Whether the wait that `run` needs is allowed here: a timer, and on a worker a core to hand off.
-/// `LocalSet` forbids that handoff, and answers the attempt by panicking the same way.
-fn can_wait(thread: Thread) -> bool {
-    has_timer()
-        && (thread != Thread::Worker
-            || std::panic::catch_unwind(|| tokio::task::block_in_place(|| ())).is_ok())
+    #[test]
+    fn waiting_has_a_deadline_and_cancels_the_store_task() {
+        let runtime = STORE_RUNTIME.as_ref().unwrap();
+        struct NotifyOnDrop(std::sync::mpsc::Sender<()>);
+        impl Drop for NotifyOnDrop {
+            fn drop(&mut self) {
+                let _ = self.0.send(());
+            }
+        }
+
+        let (send, receive) = std::sync::mpsc::channel();
+        let notify = NotifyOnDrop(send);
+        let never = async move {
+            let _notify = notify;
+            std::future::pending::<()>().await;
+        };
+        assert!(matches!(
+            wait(runtime, never, Duration::from_millis(20), "test"),
+            Err(Refusal::TimedOut("test"))
+        ));
+        receive.recv_timeout(Duration::from_secs(2)).unwrap();
+    }
 }

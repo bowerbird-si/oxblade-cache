@@ -35,6 +35,7 @@ pub struct RecordingStore {
     entries: Arc<Mutex<Entries>>,
     log: Arc<Mutex<Vec<Value>>>,
     failing: bool,
+    fail_put: bool,
     pace: Pace,
 }
 
@@ -48,6 +49,13 @@ impl RecordingStore {
     pub fn failing() -> Self {
         Self {
             failing: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn failing_put() -> Self {
+        Self {
+            fail_put: true,
             ..Self::default()
         }
     }
@@ -112,6 +120,9 @@ impl Store for RecordingStore {
             .lock()
             .unwrap()
             .push(json!({"fn": "put", "key": key, "seconds": ttl.as_secs()}));
+        if self.fail_put {
+            return Err(std::io::Error::other("write failed").into());
+        }
         self.entries
             .lock()
             .unwrap()

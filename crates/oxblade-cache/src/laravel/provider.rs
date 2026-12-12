@@ -61,11 +61,10 @@ impl ServiceProvider for CacheServiceProvider {
 
 /// Renders where `@cache` may wait on its store: the whole render runs on a blocking thread.
 ///
-/// On the runtime `Application::run` starts, every cache store answers a plain render. On a
-/// single-threaded runtime, as `#[laravel::test]` uses, only the `memory` and `discard` stores do; the
-/// the `database` and `redis` stores need this function. Await it as a future inside the application's
-/// scope on the application's runtime, so the runtime keeps driving the store while the render waits
-/// for it; anywhere else it is an error.
+/// A plain render on the multi-threaded runtime started by `Application::run` can wait for stores.
+/// On a single-threaded runtime, such as a `#[laravel::test]`, use this function to render with
+/// a waiting store such as `database` or `redis`. Await it inside the application's scope on
+/// its Tokio runtime. The store operation runs on a dedicated runtime while the render waits.
 ///
 /// ```no_run
 /// use laravel::{Application, view::{Html, view}};

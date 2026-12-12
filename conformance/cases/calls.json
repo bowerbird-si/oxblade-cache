@@ -51,6 +51,12 @@
       "steps": [{"at": 0, "data": {"n": 1}}]
     },
     {
+      "id": "ttl-date-sub-millisecond",
+      "template": "@cache('g', now()->addMicroseconds(100))\n    n={{ $n }}\n@endcache\n",
+      "rust": "@cache('g', now().add_microseconds(100))\n    n={{ n }}\n@endcache\n",
+      "steps": [{"at": 0, "data": {"n": 1}}]
+    },
+    {
       "id": "ttl-date-past",
       "template": "@cache('g', now()->subSecond())\n    n={{ $n }}\n@endcache\n",
       "rust": "@cache('g', now().sub_second())\n    n={{ n }}\n@endcache\n",

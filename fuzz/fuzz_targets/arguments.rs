@@ -20,7 +20,7 @@ use serde_json::{Value as Json, json};
 use tokio::runtime::Runtime;
 
 /// The key and the TTL come from the data; the body shows the key, escaped.
-const VIEW: &str = "@cache(k, t)\n[{{ k }}]\n@endcache";
+const VIEW: &str = "@cache(k, t)\n{{ tick() }}[{{ k }}]\n@endcache";
 
 /// The longest TTL the directive stores, in seconds.
 const MAX_TTL: i64 = 100 * 365 * 24 * 60 * 60;
@@ -83,10 +83,20 @@ static RUNNING: LazyLock<Running> = LazyLock::new(|| {
                 .get_or_insert_with(|| Encrypter::generate_key(cipher));
         })
         .with_providers(|providers| {
-            providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+            providers.add(BladeServiceProvider::new(|_| {
+                BladeEngine::new().helper(
+                    "tick",
+                    std::sync::Arc::new(|_| {
+                        Ok(oxblade::value::Value::Int(
+                            (EXECUTIONS.fetch_add(1, Ordering::Relaxed) + 1) as i64,
+                        ))
+                    }),
+                )
+            }));
             providers.add(CacheServiceProvider);
         })
         .create();
+    app.freeze_time();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -99,6 +109,7 @@ static RUNNING: LazyLock<Running> = LazyLock::new(|| {
     }
 });
 
+static EXECUTIONS: AtomicU64 = AtomicU64::new(0);
 static INPUTS: AtomicU64 = AtomicU64::new(0);
 
 /// The key of one input: a value the directive accepts, or one of a kind it refuses.
@@ -170,20 +181,20 @@ fn kind(byte: u8, kinds: &[Kind]) -> Kind {
         .unwrap_or_else(|| kinds[usize::from(byte) % kinds.len()])
 }
 
-/// Whether the directive stores a chunk for this TTL, as the README states the rule: seconds as a whole
-/// or truncated number or a numeric string, within 100 years.
-fn stores(ttl: &Json) -> bool {
+/// Parse whole seconds and check the documented ceiling after truncating.
+fn seconds(ttl: &Json) -> Option<i64> {
     let within = |seconds: f64| {
         const I64: f64 = 9_223_372_036_854_775_808.0;
-        seconds.is_finite() && seconds >= -I64 && seconds <= MAX_TTL as f64
+        let seconds = seconds.trunc();
+        (seconds >= -I64 && seconds <= MAX_TTL as f64).then_some(seconds as i64)
     };
     match ttl {
         Json::Number(number) => match number.as_i64() {
-            Some(seconds) => seconds <= MAX_TTL,
-            None => number.as_f64().is_some_and(within),
+            Some(seconds) => (seconds <= MAX_TTL).then_some(seconds),
+            None => number.as_f64().and_then(within),
         },
-        Json::String(text) => numeric(text).is_some_and(within),
-        _ => false,
+        Json::String(text) => numeric(text).and_then(within),
+        _ => None,
     }
 }
 
@@ -217,21 +228,20 @@ fn unsigned(part: &str) -> &str {
     part.strip_prefix(['+', '-']).unwrap_or(part)
 }
 
-/// Renders the view once with this key and TTL, inside the application; `foreign` puts an entry that is
-/// not a chunk under the key first.
-fn render(key: &Json, ttl: &Json, foreign: bool) -> Result<String, String> {
-    RUNNING.runtime.block_on(RUNNING.app.scope(async || {
-        if foreign {
-            let key = key.as_str().map_or_else(|| key.to_string(), str::to_owned);
-            laravel::cache::put(&key, json!({ "not": "a chunk" }), Duration::from_secs(60))
-                .await
-                .map_err(|error| error.to_string())?;
-        }
-        view("fuzz", json!({ "k": key, "t": ttl }))
-            .render()
-            .map(|html| html.into_string())
-            .map_err(|error| error.to_string())
-    }))
+fn render(key: &Json, ttl: &Json) -> Result<String, String> {
+    view("fuzz", json!({ "k": key, "t": ttl }))
+        .render()
+        .map(|html| html.into_string())
+        .map_err(|error| error.to_string())
+}
+
+fn escaped(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#039;")
 }
 
 fuzz_target!(|data: &[u8]| {
@@ -241,36 +251,53 @@ fuzz_target!(|data: &[u8]| {
     let payload: Vec<u8> = bytes.collect();
     let serial = INPUTS.fetch_add(1, Ordering::Relaxed);
     let ttl = ttl(ttl_kind, &payload);
-    let foreign = ttl_kind == Kind::Foreign;
 
-    let key = match key(key_kind, &payload, serial) {
-        Ok(key) => key,
-        Err(refused) => {
-            // A key the directive refuses fails before the body renders, whatever the TTL.
-            assert!(render(&refused, &ttl, foreign).is_err());
-            return;
+    RUNNING.runtime.block_on(RUNNING.app.scope(async || {
+        EXECUTIONS.store(0, Ordering::Relaxed);
+        let executions = || EXECUTIONS.load(Ordering::Relaxed);
+        let key = match key(key_kind, &payload, serial) {
+            Ok(key) => key,
+            Err(refused) => {
+                assert!(render(&refused, &ttl).is_err());
+                assert_eq!(executions(), 0);
+                return;
+            }
+        };
+        let cache_key = key.as_str().map_or_else(|| key.to_string(), str::to_owned);
+        let body = |count| format!("{count}[{}]\n", escaped(&cache_key));
+        if ttl_kind == Kind::Foreign {
+            let foreign = json!({ "not": "a chunk" });
+            laravel::cache::put(&cache_key, &foreign, Duration::from_secs(60))
+                .await
+                .unwrap();
+            let error = render(&key, &ttl).expect_err("a foreign entry is not a chunk");
+            assert!(error.contains("is not a cached chunk"), "{error}");
+            assert_eq!(executions(), 0);
+            assert_eq!(
+                laravel::cache::get::<Json>(&cache_key).await.unwrap(),
+                Some(foreign)
+            );
+        } else if let Some(seconds) = seconds(&ttl) {
+            assert_eq!(render(&key, &ttl).unwrap(), body(1));
+            let hit = seconds > 0;
+            let count = if hit { 1 } else { 2 };
+            let next_ttl = if hit { &Json::Null } else { &ttl };
+            assert_eq!(render(&key, next_ttl).unwrap(), body(count));
+            assert_eq!(executions(), count);
+            assert_eq!(
+                laravel::cache::get::<String>(&cache_key).await.unwrap(),
+                hit.then(|| body(1))
+            );
+        } else {
+            assert!(render(&key, &ttl).is_err());
+            assert_eq!(executions(), 1);
+            assert_eq!(laravel::cache::get::<Json>(&cache_key).await.unwrap(), None);
+            assert_eq!(render(&key, &json!(60)).unwrap(), body(2));
+            assert_eq!(
+                laravel::cache::get::<String>(&cache_key).await.unwrap(),
+                Some(body(2))
+            );
         }
-    };
-    // The body shows the key escaped: at most six bytes per byte of the key, twenty for an integer's.
-    let width = key.as_str().map_or(20, str::len);
-    let shape = |html: &str| html.starts_with('[') && html.ends_with("]\n") && html.len() <= 3 + 6 * width;
-
-    // A miss that stores the chunk is answered the same way on the hit that follows.
-    let first = render(&key, &ttl, foreign);
-    assert_eq!(first, render(&key, &ttl, foreign));
-
-    if foreign {
-        // An entry that is not a chunk is refused and named.
-        let error = first.expect_err("a foreign entry is not a chunk");
-        assert!(error.contains("is not a cached chunk"), "{error}");
-    } else if stores(&ttl) {
-        // The body, escaped, and nothing else.
-        let html = first.unwrap_or_else(|error| panic!("a key and TTL the README accepts: {error}"));
-        assert!(shape(&html), "{html:?}");
-    } else {
-        // Nothing was stored under the key: the next render with a valid TTL renders the body.
-        assert!(first.is_err(), "{first:?}");
-        let healed = render(&key, &json!(60), false).expect("the key holds no chunk");
-        assert!(shape(&healed), "{healed:?}");
-    }
+        laravel::cache::forget(&cache_key).await.unwrap();
+    }));
 });

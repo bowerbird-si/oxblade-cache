@@ -18,14 +18,12 @@ and a contract named by execution context.
 - `@cache` is one lazy block directive. On a hit the callback never calls `body.render()`.
 - The directive talks to a private synchronous `Store` trait (two operations). The Laravel bridge
   implements it over the application's default cache repository.
-- The bridge polls an operation once without waiting. `memory` and `discard` answer then, on every
-  runtime.
-- When the thread may wait, it waits for at most 5 seconds: `block_in_place` around
-  `Handle::block_on` on a worker of a multi-thread runtime (`Handle::runtime_flavor()`), and
-  `Handle::block_on` on a thread that `render_blocking` entered. Any other thread is refused before
-  the store is polled when the store is not known to answer at once.
-- A refusal or a timeout after a `Pending` poll says that the operation was started and may still
-  complete. The directive never retries.
+- The bridge polls immediate stores such as `memory` and `discard` on the render thread.
+- A render on a multi-threaded runtime or through `render_blocking` can wait for I/O. The store
+  operation runs on a shared dedicated runtime with its own I/O and timer drivers and receives
+  the caller's Laravel context. Other threads refuse waiting stores before their first poll.
+- The render waits up to 5 seconds on a result channel. On timeout it requests cancellation.
+  Work already sent to the backend may still complete. The directive makes one attempt.
 - One repository is resolved per block, at its first operation, after checking that an application
   context exists.
 

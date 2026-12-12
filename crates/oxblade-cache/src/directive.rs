@@ -165,6 +165,7 @@ fn epoch<'a>(cx: &DirectiveContext<'_, 'a>, date: &Value<'a>) -> Result<i64> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::{
         collections::HashMap,
         sync::{Arc, Mutex},
@@ -180,6 +181,7 @@ mod tests {
     /// A store that records what the directive does.
     #[derive(Debug, Default)]
     struct Memory {
+        body_calls: AtomicUsize,
         reads: Mutex<Vec<String>>,
         writes: Mutex<Vec<(String, String, Duration)>>,
         entries: Mutex<HashMap<String, String>>,
@@ -230,12 +232,23 @@ mod tests {
         for (name, source) in views {
             loader = loader.view(*name, *source);
         }
+        let counter = Arc::clone(&memory);
+        let builder = Environment::builder(loader)
+            .plain_text(plain_text)
+            .clock(clock())
+            .helper(
+                "body",
+                Arc::new(move |values| {
+                    counter.body_calls.fetch_add(1, Ordering::Relaxed);
+                    Ok(values.first().cloned().unwrap_or(oxblade::value::Value::Null))
+                }),
+            );
         let builder = CacheDirective::new(
             enabled,
             Duration::from_secs(3600),
             Arc::new(move || Ok(Box::new(Arc::clone(&resolver)) as Box<dyn Store>)),
         )
-        .register(Environment::builder(loader).plain_text(plain_text).clock(clock()))
+        .register(builder)
         .unwrap();
         (builder.build(), memory)
     }
@@ -246,9 +259,15 @@ mod tests {
 
     #[test]
     fn a_hit_reads_once_and_never_renders_the_body() {
-        let (env, memory) = environment(true, false, &[("page", "@cache('g', 60)x{{ n }}\n@endcache")]);
+        let (env, memory) = environment(
+            true,
+            false,
+            &[("page", "@cache('g', 60)x{{ body(n) }}\n@endcache")],
+        );
         assert_eq!(render(&env, json!({"n": 1})).unwrap(), "x1\n");
+        assert_eq!(memory.body_calls.load(Ordering::Relaxed), 1);
         assert_eq!(render(&env, json!({"n": 2})).unwrap(), "x1\n");
+        assert_eq!(memory.body_calls.load(Ordering::Relaxed), 1);
         assert_eq!(memory.reads(), ["g", "g"]);
         assert_eq!(
             memory.writes(),

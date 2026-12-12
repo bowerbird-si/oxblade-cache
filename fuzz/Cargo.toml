@@ -12,6 +12,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 laravel-rust = { version = "0.3", default-features = false }
+oxblade = { version = "0.6", default-features = false }
 oxblade-cache = { path = "../crates/oxblade-cache" }
 oxblade-laravel = { version = "0.6", default-features = false }
 serde_json = "1"

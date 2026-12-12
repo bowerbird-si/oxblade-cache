@@ -564,6 +564,61 @@
             ]
         },
         {
+            "id": "ttl-date-sub-millisecond",
+            "steps": [
+                {
+                    "at": 0,
+                    "out": "n=1\n",
+                    "warnings": [],
+                    "buffers": 0,
+                    "ticks": 0,
+                    "calls": [
+                        {
+                            "via": "directive",
+                            "fn": "has",
+                            "key": {
+                                "t": "string",
+                                "v": "g"
+                            }
+                        },
+                        {
+                            "via": "has",
+                            "fn": "get",
+                            "key": {
+                                "t": "string",
+                                "v": "g"
+                            },
+                            "found": false
+                        },
+                        {
+                            "via": "directive",
+                            "fn": "put",
+                            "key": {
+                                "t": "string",
+                                "v": "g"
+                            },
+                            "ttl": {
+                                "t": "datetime",
+                                "v": "2026-12-04T10:00:00.000100+00:00"
+                            },
+                            "value": "    n=1\n"
+                        }
+                    ],
+                    "store": [
+                        {
+                            "fn": "get",
+                            "key": "g"
+                        },
+                        {
+                            "fn": "put",
+                            "key": "g",
+                            "seconds": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "id": "ttl-date-past",
             "steps": [
                 {

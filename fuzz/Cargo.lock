@@ -2366,7 +2366,7 @@ dependencies = [
 
 [[package]]
 name = "oxblade-cache"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "laravel-rust",
  "laravel-rust-format-core 0.2.0",
@@ -2382,6 +2382,7 @@ version = "0.0.0"
 dependencies = [
  "laravel-rust",
  "libfuzzer-sys",
+ "oxblade",
  "oxblade-cache",
  "oxblade-laravel",
  "serde_json",

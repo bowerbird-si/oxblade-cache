@@ -6,6 +6,14 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+### Fixed
+
+- Run waiting cache operations on a dedicated runtime with a five-second deadline. Multi-threaded renders inside a `LocalSet` or without a caller-side timer can use waiting stores.
+- Verify cache hits, backend errors, and PHP date rounding below one millisecond.
+- Document cache store and key behavior, and upgrade the package kit to 0.3.20.
+
 ## [0.2.0] - 2026-12-11
 
 Requires `oxblade` 0.6, `oxblade-laravel` 0.6 and `laravel-rust` 0.3.

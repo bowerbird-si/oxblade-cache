@@ -27,12 +27,12 @@ outputs = ["conformance/fixtures"]
 [fixtures]
 # The cases across conformance/fixtures/{render,calls,directives}.json. Two use PHP's file store, which
 # Laravel for Rust has no counterpart for; they are PHP facts only.
-count = 87
+count = 88
 source = "self"
 
 [parity]
 level = "full"
-verified = 2026-12-06
+verified = 2026-12-12
 
 # One case per row: the Rust test replays the case's template and compares with the fixture.
 
@@ -232,6 +232,7 @@ tests = [
     "conformance/fixtures/render.json#database-ttl-date",
     "conformance/fixtures/calls.json#ttl-date",
     "conformance/fixtures/calls.json#ttl-date-fraction",
+    "conformance/fixtures/calls.json#ttl-date-sub-millisecond",
     "crates/oxblade-cache/tests/laravel.rs::a_date_a_fraction_of_a_second_ahead_stores_the_chunk_for_one_second",
 ]
 

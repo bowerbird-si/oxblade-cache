@@ -15,8 +15,8 @@ lives for the configured hour. Output is tested against fixtures that PHP itself
 
 ```toml
 [dependencies]
-oxblade-cache = "0.2"
-laravel-rust = { version = "0.3", default-features = false }
+oxblade-cache = "0.3"
+laravel-rust = { version = "0.4", default-features = false }
 oxblade-laravel = { version = "0.6", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde_json = "1"
@@ -165,7 +165,7 @@ The [guide](docs/index.md) covers the TTL forms, the cache stores and the differ
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `oxblade-cache` | `laravel-rust` 0.3 | 0.3.0 | 0.3.0 | 1.99 |
+| `oxblade-cache` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->

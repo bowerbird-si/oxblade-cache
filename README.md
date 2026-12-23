@@ -1,7 +1,7 @@
 # oxblade-cache
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-cache/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-cache/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxblade-cache?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxblade-cache) [![docs.rs](https://img.shields.io/docsrs/oxblade-cache?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxblade-cache) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2088%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/oxblade-cache/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/oxblade-cache/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/oxblade-cache?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/oxblade-cache) [![docs.rs](https://img.shields.io/docsrs/oxblade-cache?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/oxblade-cache) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2088%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Rust port of [`ryangjchandler/blade-cache-directive`](https://github.com/ryangjchandler/blade-cache-directive): cache chunks of a Blade template with @cache and @endcache in oxblade and Laravel for Rust's cache store.
@@ -15,9 +15,9 @@ lives for the configured hour. Output is tested against fixtures that PHP itself
 
 ```toml
 [dependencies]
-oxblade-cache = "0.3"
-laravel-rust = { version = "0.4", default-features = false }
-oxblade-laravel = { version = "0.6", default-features = false }
+oxblade-cache = "0.4"
+laravel-rust = { version = "0.5", default-features = false }
+oxblade-laravel = { version = "0.8", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde_json = "1"
 ```
@@ -165,7 +165,7 @@ The [guide](docs/index.md) covers the TTL forms, the cache stores and the differ
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `oxblade-cache` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
+| `oxblade-cache` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
